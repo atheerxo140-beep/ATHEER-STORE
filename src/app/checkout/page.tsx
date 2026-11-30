@@ -30,7 +30,6 @@ import {
   Lock,
   ShoppingBag,
   MapPin,
-  MessageCircle,
 } from 'lucide-react';
 
 export default function CheckoutPage() {
@@ -811,23 +810,6 @@ export default function CheckoutPage() {
                     </span>
                     <span className="font-mono text-2xl text-brand-gold">
                       {formatPrice(finalTotal)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* WhatsApp Notification Notice */}
-                <div className="p-3.5 bg-emerald-950/40 border border-emerald-500/50 rounded-xs flex items-center space-x-3 rtl:space-x-reverse text-xs animate-pulse-subtle">
-                  <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500 flex items-center justify-center flex-shrink-0 text-emerald-400">
-                    <MessageCircle className="w-4 h-4 fill-emerald-400/20" />
-                  </div>
-                  <div className="leading-tight">
-                    <span className="font-bold text-emerald-400 block font-mono text-[11px] mb-0.5">
-                      {language === 'ar' ? '📲 إشعار آلي فوري للإدارة عند الطلب' : '📲 Instant Automated Order Notification'}
-                    </span>
-                    <span className="text-[11px] text-brand-cream/80 font-sans">
-                      {language === 'ar'
-                        ? 'بمجرد الضغط على تأكيد الطلب، يصل إشعار آلي فوري لإدارة أثير بتفاصيل طلبك للبدء فوراً في التجهيز دون أي خطوات إضافية منك.'
-                        : 'Upon placing your order, an instant automated alert is dispatched to ATHEER management to start preparation immediately.'}
                     </span>
                   </div>
                 </div>
