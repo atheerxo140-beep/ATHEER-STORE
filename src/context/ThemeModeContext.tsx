@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { applyThemeToDom } from '@/lib/themeClient';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -56,6 +57,14 @@ export const ThemeModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         document.documentElement.classList.remove('theme-light');
         document.documentElement.setAttribute('data-theme', 'dark');
       }
+
+      // Re-synchronize custom brand colors
+      try {
+        const saved = localStorage.getItem('atheer_custom_theme');
+        if (saved) {
+          applyThemeToDom(JSON.parse(saved));
+        }
+      } catch (e) {}
     }
   };
 

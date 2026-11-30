@@ -6,6 +6,7 @@ import { CartProvider } from '@/context/CartContext';
 import { WishlistProvider } from '@/context/WishlistContext';
 import { CustomerAuthProvider } from '@/context/CustomerAuthContext';
 import { getThemeConfig, generateThemeCss } from '@/lib/themeService';
+import { ThemeClientSync } from '@/components/ThemeClientSync';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 
 export const metadata: Metadata = {
@@ -45,13 +46,51 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
+                // 1. Theme Mode (Dark / Light)
                 var savedMode = localStorage.getItem('atheer_theme_mode');
-                if (savedMode === 'light') {
+                var isLight = savedMode === 'light';
+                if (isLight) {
                   document.documentElement.classList.add('theme-light');
                   document.documentElement.setAttribute('data-theme', 'light');
                 } else {
                   document.documentElement.classList.remove('theme-light');
                   document.documentElement.setAttribute('data-theme', 'dark');
+                }
+
+                // 2. Custom Brand Colors Fast Hydration (0ms flicker)
+                var savedTheme = localStorage.getItem('atheer_custom_theme');
+                if (savedTheme) {
+                  var t = JSON.parse(savedTheme);
+                  function hex2rgb(h) {
+                    if (!h) return '';
+                    var c = h.replace('#', '').trim();
+                    if (c.length === 3) c = c.split('').map(function(x){return x+x;}).join('');
+                    if (c.length !== 6) return '';
+                    return parseInt(c.substring(0,2),16) + ', ' + parseInt(c.substring(2,4),16) + ', ' + parseInt(c.substring(4,6),16);
+                  }
+                  var r = document.documentElement;
+                  if (t.brandGold) {
+                    r.style.setProperty('--brand-gold', t.brandGold);
+                    r.style.setProperty('--brand-gold-rgb', hex2rgb(t.brandGold));
+                  }
+                  if (!isLight) {
+                    if (t.brandBlack) {
+                      r.style.setProperty('--brand-black', t.brandBlack);
+                      r.style.setProperty('--brand-black-rgb', hex2rgb(t.brandBlack));
+                    }
+                    if (t.brandCharcoal) {
+                      r.style.setProperty('--brand-charcoal', t.brandCharcoal);
+                      r.style.setProperty('--brand-charcoal-rgb', hex2rgb(t.brandCharcoal));
+                    }
+                    if (t.brandBorder) {
+                      r.style.setProperty('--brand-border', t.brandBorder);
+                      r.style.setProperty('--brand-border-rgb', hex2rgb(t.brandBorder));
+                    }
+                    if (t.brandIvory) {
+                      r.style.setProperty('--brand-ivory', t.brandIvory);
+                      r.style.setProperty('--brand-ivory-rgb', hex2rgb(t.brandIvory));
+                    }
+                  }
                 }
               } catch(e){}
             `,
@@ -64,6 +103,7 @@ export default function RootLayout({
             <CustomerAuthProvider>
               <CartProvider>
                 <WishlistProvider>
+                  <ThemeClientSync />
                   {children}
                   <MobileBottomNav />
                 </WishlistProvider>

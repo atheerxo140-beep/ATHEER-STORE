@@ -39,6 +39,7 @@ import {
   Palette,
 } from 'lucide-react';
 import { PermanentQrCard } from '@/components/PermanentQrCard';
+import { applyThemeToDom } from '@/lib/themeClient';
 
 export default function AdminSettingsPage() {
   const { language, isRtl } = useLanguage();
@@ -143,6 +144,13 @@ export default function AdminSettingsPage() {
       brandBorder: preset.border,
     };
     setThemeConfig(updated);
+    applyThemeToDom(updated);
+  };
+
+  const handleColorChange = (key: string, val: string) => {
+    const updated = { ...themeConfig, [key]: val };
+    setThemeConfig(updated);
+    applyThemeToDom(updated);
   };
 
   const handleSaveTheme = async (themeToSave?: any) => {
@@ -158,6 +166,7 @@ export default function AdminSettingsPage() {
       const data = await res.json();
       if (data.success) {
         setThemeConfig(data.theme);
+        applyThemeToDom(data.theme);
         setThemeMsg({
           type: 'success',
           text: isAr ? 'تم حفظ وتطبيق ألوان وهوية الموقع بنجاح على المتجر بالكامل!' : 'Website colors saved and applied successfully!',
@@ -218,7 +227,10 @@ export default function AdminSettingsPage() {
       adminFetch('/api/admin/theme')
         .then((r) => r.json())
         .then((d) => {
-          if (d.success && d.theme) setThemeConfig(d.theme);
+          if (d.success && d.theme) {
+            setThemeConfig(d.theme);
+            applyThemeToDom(d.theme);
+          }
         })
         .catch(() => {});
     } catch (err) {
@@ -1416,14 +1428,14 @@ export default function AdminSettingsPage() {
                   <input
                     type="color"
                     value={themeConfig.brandGold || '#C5A880'}
-                    onChange={(e) => setThemeConfig({ ...themeConfig, brandGold: e.target.value })}
+                    onChange={(e) => handleColorChange('brandGold', e.target.value)}
                     className="w-7 h-7 rounded-xs border border-brand-border cursor-pointer bg-transparent"
                   />
                 </div>
                 <input
                   type="text"
                   value={themeConfig.brandGold || ''}
-                  onChange={(e) => setThemeConfig({ ...themeConfig, brandGold: e.target.value })}
+                  onChange={(e) => handleColorChange('brandGold', e.target.value)}
                   placeholder="#C5A880"
                   className="w-full bg-brand-charcoal border border-brand-border px-3 py-1.5 text-xs text-brand-gold font-mono font-bold rounded-xs focus:border-brand-gold focus:outline-none"
                 />
@@ -1441,14 +1453,14 @@ export default function AdminSettingsPage() {
                   <input
                     type="color"
                     value={themeConfig.brandBlack || '#0A0A0A'}
-                    onChange={(e) => setThemeConfig({ ...themeConfig, brandBlack: e.target.value })}
+                    onChange={(e) => handleColorChange('brandBlack', e.target.value)}
                     className="w-7 h-7 rounded-xs border border-brand-border cursor-pointer bg-transparent"
                   />
                 </div>
                 <input
                   type="text"
                   value={themeConfig.brandBlack || ''}
-                  onChange={(e) => setThemeConfig({ ...themeConfig, brandBlack: e.target.value })}
+                  onChange={(e) => handleColorChange('brandBlack', e.target.value)}
                   placeholder="#0A0A0A"
                   className="w-full bg-brand-charcoal border border-brand-border px-3 py-1.5 text-xs text-brand-ivory font-mono font-bold rounded-xs focus:border-brand-gold focus:outline-none"
                 />
@@ -1466,14 +1478,14 @@ export default function AdminSettingsPage() {
                   <input
                     type="color"
                     value={themeConfig.brandCharcoal || '#141414'}
-                    onChange={(e) => setThemeConfig({ ...themeConfig, brandCharcoal: e.target.value })}
+                    onChange={(e) => handleColorChange('brandCharcoal', e.target.value)}
                     className="w-7 h-7 rounded-xs border border-brand-border cursor-pointer bg-transparent"
                   />
                 </div>
                 <input
                   type="text"
                   value={themeConfig.brandCharcoal || ''}
-                  onChange={(e) => setThemeConfig({ ...themeConfig, brandCharcoal: e.target.value })}
+                  onChange={(e) => handleColorChange('brandCharcoal', e.target.value)}
                   placeholder="#141414"
                   className="w-full bg-brand-charcoal border border-brand-border px-3 py-1.5 text-xs text-brand-ivory font-mono font-bold rounded-xs focus:border-brand-gold focus:outline-none"
                 />
@@ -1491,14 +1503,14 @@ export default function AdminSettingsPage() {
                   <input
                     type="color"
                     value={themeConfig.brandBorder || '#282828'}
-                    onChange={(e) => setThemeConfig({ ...themeConfig, brandBorder: e.target.value })}
+                    onChange={(e) => handleColorChange('brandBorder', e.target.value)}
                     className="w-7 h-7 rounded-xs border border-brand-border cursor-pointer bg-transparent"
                   />
                 </div>
                 <input
                   type="text"
                   value={themeConfig.brandBorder || ''}
-                  onChange={(e) => setThemeConfig({ ...themeConfig, brandBorder: e.target.value })}
+                  onChange={(e) => handleColorChange('brandBorder', e.target.value)}
                   placeholder="#282828"
                   className="w-full bg-brand-charcoal border border-brand-border px-3 py-1.5 text-xs text-brand-ivory font-mono font-bold rounded-xs focus:border-brand-gold focus:outline-none"
                 />
@@ -1516,14 +1528,14 @@ export default function AdminSettingsPage() {
                   <input
                     type="color"
                     value={themeConfig.brandIvory || '#FAF9F6'}
-                    onChange={(e) => setThemeConfig({ ...themeConfig, brandIvory: e.target.value })}
+                    onChange={(e) => handleColorChange('brandIvory', e.target.value)}
                     className="w-7 h-7 rounded-xs border border-brand-border cursor-pointer bg-transparent"
                   />
                 </div>
                 <input
                   type="text"
                   value={themeConfig.brandIvory || ''}
-                  onChange={(e) => setThemeConfig({ ...themeConfig, brandIvory: e.target.value })}
+                  onChange={(e) => handleColorChange('brandIvory', e.target.value)}
                   placeholder="#FAF9F6"
                   className="w-full bg-brand-charcoal border border-brand-border px-3 py-1.5 text-xs text-brand-ivory font-mono font-bold rounded-xs focus:border-brand-gold focus:outline-none"
                 />

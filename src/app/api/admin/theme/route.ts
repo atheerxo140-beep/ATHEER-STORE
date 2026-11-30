@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getThemeConfig, updateThemeConfig } from '@/lib/themeService';
+import { getThemeConfigAsync, updateThemeConfigAsync } from '@/lib/themeService';
 import { verifyAdminRequest } from '@/lib/adminAuth';
 import { logAuditEvent } from '@/lib/auditService';
 import { revalidatePath } from 'next/cache';
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const theme = getThemeConfig();
+  const theme = await getThemeConfigAsync();
   return NextResponse.json({ success: true, theme });
 }
 
@@ -24,7 +24,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const updated = updateThemeConfig(body);
+    const updated = await updateThemeConfigAsync(body);
     try {
       revalidatePath('/', 'layout');
     } catch (e) {}

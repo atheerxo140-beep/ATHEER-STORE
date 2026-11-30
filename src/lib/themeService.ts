@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { ThemeConfig } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
+import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 
 const getStorePath = () => getStoreFilePath('theme_store.json');
 
@@ -129,6 +130,26 @@ export function generateThemeCss(theme: ThemeConfig): string {
       --brand-cream-rgb: ${hexToRgb(cream)};
     }
 
+    /* High specificity dark theme styling to ensure immediate application */
+    :root:not(.theme-light), html:not(.theme-light), body:not(.theme-light), [data-theme="dark"] {
+      --brand-gold: ${gold} !important;
+      --brand-gold-rgb: ${hexToRgb(gold)} !important;
+      --brand-black: ${black} !important;
+      --brand-black-rgb: ${hexToRgb(black)} !important;
+      --brand-charcoal: ${charcoal} !important;
+      --brand-charcoal-rgb: ${hexToRgb(charcoal)} !important;
+      --brand-dark: ${dark} !important;
+      --brand-dark-rgb: ${hexToRgb(dark)} !important;
+      --brand-stone: ${stone} !important;
+      --brand-stone-rgb: ${hexToRgb(stone)} !important;
+      --brand-border: ${border} !important;
+      --brand-border-rgb: ${hexToRgb(border)} !important;
+      --brand-ivory: ${ivory} !important;
+      --brand-ivory-rgb: ${hexToRgb(ivory)} !important;
+      --brand-cream: ${cream} !important;
+      --brand-cream-rgb: ${hexToRgb(cream)} !important;
+    }
+
     .font-english {
       font-family: var(--font-family-en) !important;
     }
@@ -173,30 +194,30 @@ export function generateThemeCss(theme: ThemeConfig): string {
        Light Mode Overrides (Luxury Minimalist Sand & Rich Warm Bronze)
        ========================================================================= */
     html.theme-light, [data-theme="light"] {
-      --brand-black: #F8F6F0;
-      --brand-black-rgb: 248, 246, 240;
-      --brand-charcoal: #FFFFFF;
-      --brand-charcoal-rgb: 255, 255, 255;
-      --brand-dark: #F0EAE1;
-      --brand-dark-rgb: 240, 234, 225;
-      --brand-stone: #E6DFD3;
-      --brand-stone-rgb: 230, 223, 211;
-      --brand-border: #DCD3C5;
-      --brand-border-rgb: 220, 211, 197;
+      --brand-black: #F8F6F0 !important;
+      --brand-black-rgb: 248, 246, 240 !important;
+      --brand-charcoal: #FFFFFF !important;
+      --brand-charcoal-rgb: 255, 255, 255 !important;
+      --brand-dark: #F0EAE1 !important;
+      --brand-dark-rgb: 240, 234, 225 !important;
+      --brand-stone: #E6DFD3 !important;
+      --brand-stone-rgb: 230, 223, 211 !important;
+      --brand-border: #DCD3C5 !important;
+      --brand-border-rgb: 220, 211, 197 !important;
 
-      --brand-ivory: #111111;
-      --brand-ivory-rgb: 17, 17, 17;
-      --brand-cream: #2C2C2E;
-      --brand-cream-rgb: 44, 44, 46;
+      --brand-ivory: #111111 !important;
+      --brand-ivory-rgb: 17, 17, 17 !important;
+      --brand-cream: #2C2C2E !important;
+      --brand-cream-rgb: 44, 44, 46 !important;
 
-      --brand-gold: #9E783E;
-      --brand-gold-rgb: 158, 120, 62;
-      --brand-gold-hover: #83622E;
-      --brand-gold-hover-rgb: 131, 98, 46;
-      --brand-gold-light: #5A4016;
-      --brand-gold-light-rgb: 90, 64, 22;
-      --brand-gold-dark: #C5A880;
-      --brand-gold-dark-rgb: 197, 168, 128;
+      --brand-gold: #9E783E !important;
+      --brand-gold-rgb: 158, 120, 62 !important;
+      --brand-gold-hover: #83622E !important;
+      --brand-gold-hover-rgb: 131, 98, 46 !important;
+      --brand-gold-light: #5A4016 !important;
+      --brand-gold-light-rgb: 90, 64, 22 !important;
+      --brand-gold-dark: #C5A880 !important;
+      --brand-gold-dark-rgb: 197, 168, 128 !important;
     }
 
     html.theme-light, html.theme-light body {
@@ -208,26 +229,10 @@ export function generateThemeCss(theme: ThemeConfig): string {
       background-color: #9E783E !important;
       color: #FFFFFF !important;
     }
-
-    html.theme-light ::-webkit-scrollbar-track {
-      background: #F8F6F0;
-    }
-
-    html.theme-light ::-webkit-scrollbar-thumb {
-      background: #DCD3C5;
-    }
-
-    html.theme-light ::-webkit-scrollbar-thumb:hover {
-      background: #9E783E;
-    }
-
-    html.theme-light .shadow-luxury-dark {
-      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.08) !important;
-    }
   `;
 }
 
-export function getThemeConfig(): ThemeConfig {
+function readLocalTheme(): ThemeConfig {
   try {
     const filePath = getStorePath();
     if (fs.existsSync(filePath)) {
@@ -235,31 +240,146 @@ export function getThemeConfig(): ThemeConfig {
       return { ...defaultThemeConfig, ...JSON.parse(data) };
     }
   } catch (e) {
-    console.error('[ThemeService] Failed to read theme config', e);
+    console.error('[ThemeService] Failed to read local theme config', e);
   }
-  return defaultThemeConfig;
+  return { ...defaultThemeConfig };
 }
 
-export function updateThemeConfig(updates: Partial<ThemeConfig>): ThemeConfig {
+function writeLocalTheme(cfg: ThemeConfig) {
   try {
-    const current = getThemeConfig();
-    const updated = { ...current, ...updates };
-
-    // If black was changed but charcoal/stone/border were not explicitly passed, auto-harmonize them
-    if (updates.brandBlack && !updates.brandCharcoal) {
-      updated.brandCharcoal = adjustHexBrightness(updates.brandBlack, 10);
-    }
-    if (updates.brandBlack && !updates.brandStone) {
-      updated.brandStone = adjustHexBrightness(updates.brandBlack, 22);
-    }
-    if (updates.brandBlack && !updates.brandBorder) {
-      updated.brandBorder = adjustHexBrightness(updates.brandBlack, 28);
-    }
-
-    fs.writeFileSync(getStorePath(), JSON.stringify(updated, null, 2), 'utf8');
-    return updated;
+    fs.writeFileSync(getStorePath(), JSON.stringify(cfg, null, 2), 'utf8');
   } catch (e) {
-    console.error('[ThemeService] Failed to update theme config', e);
-    return defaultThemeConfig;
+    console.warn('[ThemeService] Local disk write notice (ephemeral serverless)');
   }
+}
+
+// Global runtime cache
+const globalForTheme = global as unknown as { currentThemeConfig?: ThemeConfig };
+export let currentThemeConfig: ThemeConfig = globalForTheme.currentThemeConfig || readLocalTheme();
+globalForTheme.currentThemeConfig = currentThemeConfig;
+
+let lastThemeSync = 0;
+const THEME_TTL_MS = 2000;
+
+export async function getThemeConfigAsync(): Promise<ThemeConfig> {
+  const now = Date.now();
+  if (now - lastThemeSync < THEME_TTL_MS && globalForTheme.currentThemeConfig) {
+    return globalForTheme.currentThemeConfig;
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('cairo_showrooms_ar')
+          .eq('id', 'theme_row')
+          .maybeSingle();
+
+        if (!error && data?.cairo_showrooms_ar) {
+          const parsed = JSON.parse(data.cairo_showrooms_ar);
+          if (parsed && typeof parsed === 'object') {
+            const merged = { ...defaultThemeConfig, ...parsed };
+            currentThemeConfig = merged;
+            globalForTheme.currentThemeConfig = merged;
+            lastThemeSync = now;
+            writeLocalTheme(merged);
+            return merged;
+          }
+        }
+      } catch (err) {
+        console.warn('[ThemeService] Supabase theme fetch failed, fallback to memory', err);
+      }
+    }
+  }
+
+  currentThemeConfig = readLocalTheme();
+  globalForTheme.currentThemeConfig = currentThemeConfig;
+  lastThemeSync = now;
+  return currentThemeConfig;
+}
+
+export async function updateThemeConfigAsync(updates: Partial<ThemeConfig>): Promise<ThemeConfig> {
+  const current = await getThemeConfigAsync();
+  const updated: ThemeConfig = { ...current, ...updates };
+
+  // If black was changed but charcoal/stone/border were not explicitly passed, auto-harmonize them
+  if (updates.brandBlack && !updates.brandCharcoal) {
+    updated.brandCharcoal = adjustHexBrightness(updates.brandBlack, 10);
+  }
+  if (updates.brandBlack && !updates.brandStone) {
+    updated.brandStone = adjustHexBrightness(updates.brandBlack, 22);
+  }
+  if (updates.brandBlack && !updates.brandBorder) {
+    updated.brandBorder = adjustHexBrightness(updates.brandBlack, 28);
+  }
+
+  currentThemeConfig = updated;
+  globalForTheme.currentThemeConfig = updated;
+  writeLocalTheme(updated);
+
+  // Persist to Supabase store_settings theme_row
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        await supabase
+          .from('store_settings')
+          .upsert({
+            id: 'theme_row',
+            store_name_en: 'THEME_CONFIG',
+            store_name_ar: 'إعدادات هوية وألوان المتجر',
+            cairo_showrooms_ar: JSON.stringify(updated),
+            updated_at: new Date().toISOString(),
+          });
+      } catch (err) {
+        console.error('[ThemeService] Failed to persist theme to Supabase', err);
+      }
+    }
+  }
+
+  return updated;
+}
+
+/**
+ * Synchronous getter for SSR
+ */
+export function getThemeConfig(): ThemeConfig {
+  return globalForTheme.currentThemeConfig || currentThemeConfig || readLocalTheme();
+}
+
+/**
+ * Synchronous update wrapper for compatibility
+ */
+export function updateThemeConfig(updates: Partial<ThemeConfig>): ThemeConfig {
+  const current = getThemeConfig();
+  const updated = { ...current, ...updates };
+  currentThemeConfig = updated;
+  globalForTheme.currentThemeConfig = updated;
+  writeLocalTheme(updated);
+
+  // Fire and forget Supabase update
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      (async () => {
+        try {
+          await supabase
+            .from('store_settings')
+            .upsert({
+              id: 'theme_row',
+              store_name_en: 'THEME_CONFIG',
+              store_name_ar: 'إعدادات هوية وألوان المتجر',
+              cairo_showrooms_ar: JSON.stringify(updated),
+              updated_at: new Date().toISOString(),
+            });
+        } catch (e) {
+          console.error('[ThemeService] async upsert error', e);
+        }
+      })();
+    }
+  }
+
+  return updated;
 }
