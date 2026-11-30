@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getShippingZones, updateShippingZone, fetchShippingZonesFromDb } from '@/data/shippingZones';
+import { getShippingZones, updateShippingZone, fetchShippingZonesFromDb, currentGovernorates } from '@/data/shippingZones';
 import { verifyAdminRequest } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -7,10 +7,9 @@ export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
 export async function GET(_req: NextRequest) {
-  await fetchShippingZonesFromDb();
-  const zones = getShippingZones();
+  const { zones, governorates } = await fetchShippingZonesFromDb();
   return NextResponse.json(
-    { success: true, zones },
+    { success: true, zones: zones.filter((z) => z.isActive), governorates },
     {
       headers: {
         'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',

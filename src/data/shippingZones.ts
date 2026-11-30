@@ -3,49 +3,10 @@ import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
-
-function getShippingJsonPath(): string {
-  if (typeof window !== 'undefined') return '';
-  try {
-    return getStoreFilePath('shipping_zones_store.json');
-  } catch (e) {
-    return path.join(process.cwd(), 'src', 'data', 'shipping_zones_store.json');
-  }
-}
-
-function loadShippingZonesFromDisk(): ShippingZone[] {
-  const filePath = getShippingJsonPath();
-  if (typeof window !== 'undefined' || !fs || !fs.existsSync || !filePath) {
-    return [...defaultEgyptianShippingZones];
-  }
-  try {
-    if (fs.existsSync(filePath)) {
-      const data = fs.readFileSync(filePath, 'utf8');
-      const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch (err) {
-    console.error('[ShippingZonesStore] Error reading shipping_zones_store.json:', err);
-  }
-  return [...defaultEgyptianShippingZones];
-}
-
-function persistShippingZonesToDisk(zones: ShippingZone[]): void {
-  const filePath = getShippingJsonPath();
-  if (typeof window !== 'undefined' || !fs || !fs.writeFileSync || !filePath) {
-    return;
-  }
-  try {
-    fs.writeFileSync(filePath, JSON.stringify(zones, null, 2), 'utf8');
-  } catch (err) {
-    console.warn('[ShippingZonesStore] Notice: Could not write shipping zones to disk');
-  }
-}
+import { cleanMojibake } from '@/lib/encodingUtils';
 
 export interface GovernorateInfo {
-  id: EgyptianGovernorate;
+  id: string;
   nameEn: string;
   nameAr: string;
   zoneId: string;
@@ -168,48 +129,156 @@ export const defaultEgyptianShippingZones: ShippingZone[] = [
   },
 ];
 
-// In-memory & disk editable repository for Egyptian shipping zones
-const globalForShipping = global as unknown as { currentEgyptianShippingZones?: ShippingZone[] };
-export const currentEgyptianShippingZones: ShippingZone[] =
-  globalForShipping.currentEgyptianShippingZones || loadShippingZonesFromDisk();
-globalForShipping.currentEgyptianShippingZones = currentEgyptianShippingZones;
-
-try {
-  const p = getShippingJsonPath();
-  if (typeof window === 'undefined' && fs?.existsSync && p && !fs.existsSync(p)) {
-    persistShippingZonesToDisk(currentEgyptianShippingZones);
+function getShippingJsonPath(): string {
+  if (typeof window !== 'undefined') return '';
+  try {
+    return getStoreFilePath('shipping_zones_store.json');
+  } catch (e) {
+    return path.join(process.cwd(), 'src', 'data', 'shipping_zones_store.json');
   }
-} catch (e) {}
+}
 
-export const getShippingZones = (): ShippingZone[] => {
-  return currentEgyptianShippingZones.filter((z) => z.isActive);
+interface ShippingStorageData {
+  zones: ShippingZone[];
+  governorates: GovernorateInfo[];
+}
+
+function loadShippingFromDisk(): ShippingStorageData {
+  const filePath = getShippingJsonPath();
+  if (typeof window !== 'undefined' || !fs || !fs.existsSync || !filePath) {
+    return { zones: [...defaultEgyptianShippingZones], governorates: [...EGYPTIAN_GOVERNORATES] };
+  }
+  try {
+    if (fs.existsSync(filePath)) {
+      const data = fs.readFileSync(filePath, 'utf8');
+      const parsed = JSON.parse(data);
+      if (parsed) {
+        if (Array.isArray(parsed)) {
+          return { zones: parsed, governorates: [...EGYPTIAN_GOVERNORATES] };
+        } else if (parsed.zones && Array.isArray(parsed.zones)) {
+          return {
+            zones: parsed.zones,
+            governorates: Array.isArray(parsed.governorates) ? parsed.governorates : [...EGYPTIAN_GOVERNORATES],
+          };
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[ShippingZonesStore] Error reading shipping_zones_store.json:', err);
+  }
+  return { zones: [...defaultEgyptianShippingZones], governorates: [...EGYPTIAN_GOVERNORATES] };
+}
+
+function persistShippingToDisk(data: ShippingStorageData): void {
+  const filePath = getShippingJsonPath();
+  if (typeof window !== 'undefined' || !fs || !fs.writeFileSync || !filePath) {
+    return;
+  }
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('[ShippingZonesStore] Notice: Could not write shipping data to disk');
+  }
+}
+
+// In-memory runtime cache
+const initialData = loadShippingFromDisk();
+const globalForShipping = global as unknown as {
+  currentEgyptianShippingZones?: ShippingZone[];
+  currentGovernorates?: GovernorateInfo[];
 };
 
-export const fetchShippingZonesFromDb = async (): Promise<ShippingZone[]> => {
+export const currentEgyptianShippingZones: ShippingZone[] =
+  globalForShipping.currentEgyptianShippingZones || initialData.zones;
+globalForShipping.currentEgyptianShippingZones = currentEgyptianShippingZones;
+
+export const currentGovernorates: GovernorateInfo[] =
+  globalForShipping.currentGovernorates || initialData.governorates;
+globalForShipping.currentGovernorates = currentGovernorates;
+
+let lastShippingSyncTime = 0;
+const SHIPPING_CACHE_TTL_MS = 1000;
+
+export const persistShippingData = async (): Promise<void> => {
+  const payload: ShippingStorageData = {
+    zones: currentEgyptianShippingZones,
+    governorates: currentGovernorates,
+  };
+
+  persistShippingToDisk(payload);
+
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
-        const { data, error } = await supabase.from('shipping_zones').select('*');
-        if (!error && data && data.length > 0) {
-          data.forEach((row: any) => {
-            const idx = currentEgyptianShippingZones.findIndex((z) => z.id === row.id);
-            if (idx !== -1) {
-              currentEgyptianShippingZones[idx] = {
-                ...currentEgyptianShippingZones[idx],
-                baseFee: Number(row.base_fee),
-                freeShippingThreshold: Number(row.free_shipping_threshold),
-                isActive: Boolean(row.is_active),
-              };
+        await supabase.from('store_settings').upsert({
+          id: 'shipping_zones_row',
+          cairo_showrooms_ar: JSON.stringify(payload),
+          updated_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.warn('[ShippingZones] Supabase store_settings upsert error:', err);
+      }
+    }
+  }
+};
+
+export const fetchShippingZonesFromDb = async (): Promise<{ zones: ShippingZone[]; governorates: GovernorateInfo[] }> => {
+  if (Date.now() - lastShippingSyncTime < SHIPPING_CACHE_TTL_MS && currentEgyptianShippingZones.length > 0) {
+    return { zones: currentEgyptianShippingZones, governorates: currentGovernorates };
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('cairo_showrooms_ar')
+          .eq('id', 'shipping_zones_row')
+          .maybeSingle();
+
+        if (!error && data && data.cairo_showrooms_ar) {
+          try {
+            const rawJson = cleanMojibake(data.cairo_showrooms_ar);
+            const parsed = JSON.parse(rawJson) as ShippingStorageData;
+            if (parsed && Array.isArray(parsed.zones)) {
+              currentEgyptianShippingZones.length = 0;
+              currentEgyptianShippingZones.push(...parsed.zones);
+
+              if (Array.isArray(parsed.governorates) && parsed.governorates.length > 0) {
+                currentGovernorates.length = 0;
+                currentGovernorates.push(...parsed.governorates);
+              }
+
+              lastShippingSyncTime = Date.now();
+              persistShippingToDisk({ zones: currentEgyptianShippingZones, governorates: currentGovernorates });
+              return { zones: currentEgyptianShippingZones, governorates: currentGovernorates };
             }
-          });
+          } catch (jsonErr) {
+            console.error('[ShippingZones] Error parsing Supabase shipping JSON:', jsonErr);
+          }
         }
       } catch (err) {
         console.warn('[ShippingZones] Supabase fetch error:', err);
       }
     }
   }
+
+  lastShippingSyncTime = Date.now();
+  return { zones: currentEgyptianShippingZones, governorates: currentGovernorates };
+};
+
+export const getShippingZones = (): ShippingZone[] => {
+  return currentEgyptianShippingZones.filter((z) => z.isActive);
+};
+
+export const getAllShippingZones = (): ShippingZone[] => {
   return currentEgyptianShippingZones;
+};
+
+export const getGovernorates = (): GovernorateInfo[] => {
+  return currentGovernorates;
 };
 
 export const getShippingZoneById = (zoneId: string): ShippingZone | undefined => {
@@ -217,7 +286,7 @@ export const getShippingZoneById = (zoneId: string): ShippingZone | undefined =>
 };
 
 export const getZoneByGovernorate = (govName: string): ShippingZone => {
-  const gov = EGYPTIAN_GOVERNORATES.find(
+  const gov = currentGovernorates.find(
     (g) =>
       g.id.toLowerCase() === govName.toLowerCase() ||
       g.nameEn.toLowerCase() === govName.toLowerCase() ||
@@ -227,7 +296,7 @@ export const getZoneByGovernorate = (govName: string): ShippingZone => {
     const matched = getShippingZoneById(gov.zoneId);
     if (matched) return matched;
   }
-  return currentEgyptianShippingZones[0]; // fallback to Cairo/Giza
+  return currentEgyptianShippingZones[0] || defaultEgyptianShippingZones[0];
 };
 
 export const updateShippingZone = async (
@@ -237,27 +306,97 @@ export const updateShippingZone = async (
   const index = currentEgyptianShippingZones.findIndex((z) => z.id === zoneId);
   if (index === -1) return null;
   currentEgyptianShippingZones[index] = { ...currentEgyptianShippingZones[index], ...updates };
-  persistShippingZonesToDisk(currentEgyptianShippingZones);
+  await persistShippingData();
+  lastShippingSyncTime = 0;
+  return currentEgyptianShippingZones[index];
+};
 
-  if (isSupabaseConfigured()) {
-    const supabase = getSupabaseServer();
-    if (supabase) {
-      try {
-        const dbUpdates: any = {};
-        if (updates.baseFee !== undefined) dbUpdates.base_fee = updates.baseFee;
-        if (updates.freeShippingThreshold !== undefined) dbUpdates.free_shipping_threshold = updates.freeShippingThreshold;
-        if (updates.isActive !== undefined) dbUpdates.is_active = updates.isActive;
+export const addShippingZone = async (zone: ShippingZone): Promise<ShippingZone> => {
+  currentEgyptianShippingZones.push(zone);
+  await persistShippingData();
+  lastShippingSyncTime = 0;
+  return zone;
+};
 
-        if (Object.keys(dbUpdates).length > 0) {
-          await supabase.from('shipping_zones').update(dbUpdates).eq('id', zoneId);
-        }
-      } catch (err) {
-        console.warn('[ShippingZones] Supabase update error:', err);
-      }
+export const deleteShippingZone = async (zoneId: string): Promise<boolean> => {
+  const index = currentEgyptianShippingZones.findIndex((z) => z.id === zoneId);
+  if (index === -1) return false;
+  currentEgyptianShippingZones.splice(index, 1);
+  // Reassign or keep governorates unassigned
+  await persistShippingData();
+  lastShippingSyncTime = 0;
+  return true;
+};
+
+// City / Governorate Management Operations
+export const addGovernorate = async (gov: { id?: string; nameAr: string; nameEn: string; zoneId: string }): Promise<GovernorateInfo> => {
+  const id = gov.id?.trim() || `gov-${Date.now()}`;
+  const newGov: GovernorateInfo = {
+    id,
+    nameAr: gov.nameAr.trim(),
+    nameEn: gov.nameEn.trim(),
+    zoneId: gov.zoneId,
+  };
+
+  // Add to governorates list
+  currentGovernorates.push(newGov);
+
+  // Also add to the zone's governorates array if present
+  const zone = currentEgyptianShippingZones.find((z) => z.id === gov.zoneId);
+  if (zone) {
+    if (!zone.governorates.includes(id)) {
+      zone.governorates.push(id);
     }
   }
 
-  return currentEgyptianShippingZones[index];
+  await persistShippingData();
+  lastShippingSyncTime = 0;
+  return newGov;
+};
+
+export const updateGovernorate = async (
+  id: string,
+  updates: Partial<GovernorateInfo>
+): Promise<GovernorateInfo | null> => {
+  const index = currentGovernorates.findIndex((g) => g.id === id);
+  if (index === -1) return null;
+
+  const oldZoneId = currentGovernorates[index].zoneId;
+  const newZoneId = updates.zoneId || oldZoneId;
+
+  currentGovernorates[index] = { ...currentGovernorates[index], ...updates };
+
+  // If zoneId changed, update both zones' governorates arrays
+  if (oldZoneId !== newZoneId) {
+    const oldZone = currentEgyptianShippingZones.find((z) => z.id === oldZoneId);
+    if (oldZone) {
+      oldZone.governorates = oldZone.governorates.filter((gid) => gid !== id && gid !== currentGovernorates[index].nameEn);
+    }
+    const newZone = currentEgyptianShippingZones.find((z) => z.id === newZoneId);
+    if (newZone && !newZone.governorates.includes(id)) {
+      newZone.governorates.push(id);
+    }
+  }
+
+  await persistShippingData();
+  lastShippingSyncTime = 0;
+  return currentGovernorates[index];
+};
+
+export const deleteGovernorate = async (id: string): Promise<boolean> => {
+  const index = currentGovernorates.findIndex((g) => g.id === id);
+  if (index === -1) return false;
+
+  const gov = currentGovernorates[index];
+  const zone = currentEgyptianShippingZones.find((z) => z.id === gov.zoneId);
+  if (zone) {
+    zone.governorates = zone.governorates.filter((gid) => gid !== id && gid !== gov.nameEn);
+  }
+
+  currentGovernorates.splice(index, 1);
+  await persistShippingData();
+  lastShippingSyncTime = 0;
+  return true;
 };
 
 export const calculateShippingFee = (

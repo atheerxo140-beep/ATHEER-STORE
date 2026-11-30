@@ -9,9 +9,10 @@ import { BackButton } from '@/components/BackButton';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCustomerAuth } from '@/context/CustomerAuthContext';
-import { PaymentMethodConfig } from '@/types';
+import { PaymentMethodConfig, ShippingZone } from '@/types';
 import {
   EGYPTIAN_GOVERNORATES,
+  GovernorateInfo,
   getZoneByGovernorate,
   calculateShippingFee,
 } from '@/data/shippingZones';
@@ -43,6 +44,8 @@ export default function CheckoutPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [selectedGovernorate, setSelectedGovernorate] = useState('Cairo');
+  const [governoratesList, setGovernoratesList] = useState<GovernorateInfo[]>(EGYPTIAN_GOVERNORATES);
+  const [dynamicZones, setDynamicZones] = useState<ShippingZone[]>([]);
   const [shippingCity, setShippingCity] = useState('');
   const [shippingDistrict, setShippingDistrict] = useState('');
   const [shippingAddress, setShippingAddress] = useState('');
@@ -104,6 +107,20 @@ export default function CheckoutPage() {
       })
       .catch((err) => console.error('Failed to load payment methods:', err));
 
+    fetch('/api/shipping-zones')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          if (Array.isArray(data.governorates) && data.governorates.length > 0) {
+            setGovernoratesList(data.governorates);
+          }
+          if (Array.isArray(data.zones) && data.zones.length > 0) {
+            setDynamicZones(data.zones);
+          }
+        }
+      })
+      .catch((err) => console.error('Failed to load shipping zones:', err));
+
     if (typeof window !== 'undefined') {
       const savedCode = localStorage.getItem('atheer_active_coupon');
       if (savedCode) {
@@ -127,8 +144,18 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Calculate Egyptian shipping fee based on selected governorate
-  const activeZone = getZoneByGovernorate(selectedGovernorate);
+  // Calculate Egyptian shipping fee based on selected governorate (dynamically resolved)
+  const matchedGov = governoratesList.find(
+    (g) =>
+      g.id.toLowerCase() === selectedGovernorate.toLowerCase() ||
+      g.nameEn.toLowerCase() === selectedGovernorate.toLowerCase() ||
+      g.nameAr === selectedGovernorate
+  );
+  const dynamicMatchedZone =
+    matchedGov && dynamicZones.length > 0
+      ? dynamicZones.find((z) => z.id === matchedGov.zoneId)
+      : null;
+  const activeZone = dynamicMatchedZone || getZoneByGovernorate(selectedGovernorate);
   const { fee: shippingFee, isFree: isFreeShipping } = calculateShippingFee(
     activeZone.id,
     subtotal
@@ -451,7 +478,7 @@ export default function CheckoutPage() {
                       onChange={(e) => setSelectedGovernorate(e.target.value)}
                       className="w-full bg-brand-black border border-brand-border px-4 py-3 text-xs sm:text-sm text-brand-ivory focus:outline-none focus:border-brand-gold font-sans"
                     >
-                      {EGYPTIAN_GOVERNORATES.map((gov) => (
+                      {governoratesList.map((gov) => (
                         <option key={gov.id} value={gov.id}>
                           {language === 'ar' ? gov.nameAr : gov.nameEn}
                         </option>
