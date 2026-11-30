@@ -3,24 +3,86 @@ import path from 'path';
 import { CategoryItem } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
+import { cleanMojibake } from '@/lib/encodingUtils';
 
 const getStorePath = () => getStoreFilePath('categories_store.json');
 
-export function getAllCategories(): CategoryItem[] {
+// In-memory cache
+const globalForCategories = global as unknown as { currentCategories?: CategoryItem[] };
+let lastSyncTime = 0;
+const CACHE_TTL_MS = 1000;
+
+function loadCategoriesFromDisk(): CategoryItem[] {
   try {
     const filePath = getStorePath();
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf8');
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
     }
   } catch (e) {
-    console.error('[CategoryService] Failed to read categories', e);
+    console.error('[CategoryService] Failed to read categories from disk', e);
   }
   return [];
 }
 
-export function saveCategory(catData: Partial<CategoryItem> & { nameEn: string; nameAr: string; slug: string }): CategoryItem {
-  const categories = getAllCategories();
+function persistCategoriesToDisk(categories: CategoryItem[]) {
+  try {
+    fs.writeFileSync(getStorePath(), JSON.stringify(categories, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[CategoryService] Failed to write categories to disk', e);
+  }
+}
+
+export async function getAllCategories(): Promise<CategoryItem[]> {
+  // Check memory cache first
+  if (globalForCategories.currentCategories && Date.now() - lastSyncTime < CACHE_TTL_MS) {
+    return globalForCategories.currentCategories;
+  }
+
+  // 1. Fetch from Supabase store_settings (categories_row)
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('cairo_showrooms_ar')
+          .eq('id', 'categories_row')
+          .maybeSingle();
+
+        if (!error && data && data.cairo_showrooms_ar) {
+          try {
+            const parsed = JSON.parse(cleanMojibake(data.cairo_showrooms_ar));
+            if (Array.isArray(parsed)) {
+              globalForCategories.currentCategories = parsed;
+              lastSyncTime = Date.now();
+              persistCategoriesToDisk(parsed);
+              return parsed;
+            }
+          } catch (jsonErr) {
+            console.error('[CategoryService] Failed to parse Supabase categories JSON', jsonErr);
+          }
+        }
+      } catch (err) {
+        console.warn('[CategoryService] Error fetching categories from Supabase:', err);
+      }
+    }
+  }
+
+  // 2. Fallback to disk
+  const diskCategories = loadCategoriesFromDisk();
+  globalForCategories.currentCategories = diskCategories;
+  lastSyncTime = Date.now();
+  return diskCategories;
+}
+
+export async function saveCategory(
+  catData: Partial<CategoryItem> & { nameEn: string; nameAr: string; slug: string }
+): Promise<CategoryItem> {
+  const categories = await getAllCategories();
   const slug = catData.slug.toLowerCase().trim().replace(/[^a-z0-9\-]/g, '-');
   const existingIdx = categories.findIndex((c) => c.slug === slug || (catData.id && c.id === catData.id));
 
@@ -45,56 +107,57 @@ export function saveCategory(catData: Partial<CategoryItem> & { nameEn: string; 
     categories.push(toSave);
   }
 
-  try {
-    fs.writeFileSync(getStorePath(), JSON.stringify(categories, null, 2), 'utf8');
-  } catch (e) {
-    console.error('[CategoryService] Failed to write categories', e);
-  }
+  // Update in-memory & disk
+  globalForCategories.currentCategories = categories;
+  lastSyncTime = Date.now();
+  persistCategoriesToDisk(categories);
 
-  // Sync to Supabase if configured
+  // Sync to Supabase store_settings (durable cloud persistence across serverless reboots)
   if (isSupabaseConfigured()) {
     try {
       const supabase = getSupabaseServer();
       if (supabase) {
-        supabase.from('categories').upsert({
-          id: toSave.id,
-          name_en: toSave.nameEn,
-          name_ar: toSave.nameAr,
-          slug: toSave.slug,
-          description_en: toSave.descriptionEn,
-          description_ar: toSave.descriptionAr,
-          image_url: toSave.image,
-          sort_order: toSave.order,
-          is_active: toSave.isActive,
-        }).then(({ error }) => {
-          if (error) console.warn('[CategoryService] Supabase sync note:', error.message);
+        const { error } = await supabase.from('store_settings').upsert({
+          id: 'categories_row',
+          cairo_showrooms_ar: JSON.stringify(categories),
+          updated_at: new Date().toISOString(),
         });
+        if (error) {
+          console.error('[CategoryService] Supabase store_settings category upsert error:', error);
+        }
       }
-    } catch (sbErr) {}
+    } catch (sbErr) {
+      console.error('[CategoryService] Failed to sync category to Supabase:', sbErr);
+    }
   }
 
   return toSave;
 }
 
-export function deleteCategory(id: string): boolean {
-  const categories = getAllCategories();
+export async function deleteCategory(id: string): Promise<boolean> {
+  const categories = await getAllCategories();
   const filtered = categories.filter((c) => c.id !== id);
   if (filtered.length === categories.length) return false;
 
-  try {
-    fs.writeFileSync(getStorePath(), JSON.stringify(filtered, null, 2), 'utf8');
-  } catch (e) {
-    console.error('[CategoryService] Failed to delete category', e);
-    return false;
-  }
+  // Update in-memory & disk
+  globalForCategories.currentCategories = filtered;
+  lastSyncTime = Date.now();
+  persistCategoriesToDisk(filtered);
 
+  // Sync to Supabase store_settings
   if (isSupabaseConfigured()) {
     try {
       const supabase = getSupabaseServer();
       if (supabase) {
-        supabase.from('categories').delete().eq('id', id).then(() => {});
+        await supabase.from('store_settings').upsert({
+          id: 'categories_row',
+          cairo_showrooms_ar: JSON.stringify(filtered),
+          updated_at: new Date().toISOString(),
+        });
       }
-    } catch (e) {}
+    } catch (e) {
+      console.error('[CategoryService] Failed to persist category deletion to Supabase:', e);
+    }
   }
 
   return true;

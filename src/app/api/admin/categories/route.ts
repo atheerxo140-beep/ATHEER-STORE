@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const categories = getAllCategories();
+  const categories = await getAllCategories();
   return NextResponse.json({ success: true, count: categories.length, categories });
 }
 
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Name and slug required' }, { status: 400 });
     }
 
-    const saved = saveCategory(body);
+    const saved = await saveCategory(body);
     logAuditEvent(auth.user?.email || 'admin@atheer.store', 'SAVE_CATEGORY', 'Categories', `Saved category: ${saved.nameEn} (${saved.slug})`);
     return NextResponse.json({ success: true, category: saved });
   } catch (err: any) {
@@ -48,7 +48,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Category ID required' }, { status: 400 });
     }
 
-    const ok = deleteCategory(id);
+    const ok = await deleteCategory(id);
     logAuditEvent(auth.user?.email || 'admin@atheer.store', 'DELETE_CATEGORY', 'Categories', `Deleted category ID: ${id}`);
     return NextResponse.json({ success: ok });
   } catch (err: any) {
