@@ -28,6 +28,7 @@ export const ProductGrid: React.FC = () => {
   const { addItem } = useCart();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -43,7 +44,8 @@ export const ProductGrid: React.FC = () => {
           setProducts(data.products);
         }
       })
-      .catch((err) => console.warn('Failed to load live products:', err));
+      .catch((err) => console.warn('Failed to load live products:', err))
+      .finally(() => setLoading(false));
 
     const handleSearchEvent = (e: any) => {
       if (e && typeof e.detail === 'string') {
@@ -201,7 +203,15 @@ export const ProductGrid: React.FC = () => {
         )}
 
         {/* Products Grid or Empty State */}
-        {filteredProducts.length > 0 ? (
+        {loading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 lg:gap-8">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="aspect-[3/4] bg-brand-charcoal/60 border border-brand-border/40 rounded-xs animate-pulse flex items-center justify-center">
+                <Flame className="w-6 h-6 text-brand-gold/30 animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : filteredProducts.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 lg:gap-8 animate-fade-in">
             {filteredProducts.map((product, idx) => (
               <ProductCard

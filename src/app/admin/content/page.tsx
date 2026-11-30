@@ -45,8 +45,8 @@ export default function AdminContentPage() {
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
 
-  const [content, setContent] = useState<HomepageContent>(defaultHomepageContent);
-  const [loading, setLoading] = useState(false);
+  const [content, setContent] = useState<HomepageContent | null>(null);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'sections' | 'offers' | 'hero' | 'categories' | 'story' | 'future' | 'features' | 'animations' | 'fonts'>('sections');
@@ -370,6 +370,17 @@ export default function AdminContentPage() {
     const defaultImg = defaultHomepageContent.categories[idx]?.image || '';
     updateCategory(idx, { image: defaultImg });
   };
+
+  if (!content) {
+    return (
+      <div className="max-w-6xl mx-auto py-32 flex flex-col items-center justify-center space-y-4 font-mono text-xs text-brand-gold">
+        <RefreshCw className="w-8 h-8 animate-spin text-brand-gold" />
+        <span className="text-sm font-bold text-brand-ivory">
+          {isAr ? 'جاري جلب أحدث محتوى للمتجر...' : 'Loading latest storefront content...'}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-8 font-sans">

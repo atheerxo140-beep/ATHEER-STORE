@@ -42,7 +42,7 @@ export default function AdminSettingsPage() {
   const isAr = language === 'ar';
 
   const [settings, setSettings] = useState<StoreSettings>(defaultStoreSettings);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -555,6 +555,17 @@ export default function AdminSettingsPage() {
         return <Sparkles className="w-5 h-5 text-brand-gold" />;
     }
   };
+
+  if (loading) {
+    return (
+      <div className="max-w-6xl mx-auto py-32 flex flex-col items-center justify-center space-y-4 font-mono text-xs text-brand-gold">
+        <RefreshCw className="w-8 h-8 animate-spin text-brand-gold" />
+        <span className="text-sm font-bold text-brand-ivory">
+          {isAr ? 'جاري جلب إعدادات المتجر...' : 'Loading store settings...'}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 font-sans">

@@ -29,7 +29,7 @@ export default function AdminProductsPage() {
   const isAr = language === 'ar';
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'hoodies' | 'sweatshirts' | 'tshirts'>('all');
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -186,6 +186,13 @@ export default function AdminProductsPage() {
 
       const data = await res.json();
       if (data.success) {
+        if (isEditModalOpen && activeProduct) {
+          setProducts((prev) =>
+            prev.map((p) => (p.id === activeProduct.id ? ({ ...p, ...formData } as Product) : p))
+          );
+        } else if (data.product) {
+          setProducts((prev) => [data.product, ...prev]);
+        }
         setFeedbackMsg({
           type: 'success',
           text: isEditModalOpen
@@ -212,6 +219,7 @@ export default function AdminProductsPage() {
       });
       const data = await res.json();
       if (data.success) {
+        setProducts((prev) => prev.filter((p) => p.id !== activeProduct.id));
         setFeedbackMsg({
           type: 'success',
           text: isAr ? 'تم حذف القطعة من الكتالوج بنجاح' : 'Product deleted successfully',

@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Product } from '@/types';
-import { mockProducts, currentProducts } from '@/data/mockProducts';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { BackButton } from '@/components/BackButton';
@@ -124,14 +123,8 @@ const SIZE_WEIGHT_SPECS: Record<string, SizeWeightSpec> = {
 export default function ProductDetailPage() {
   const params = useParams();
   const productId = params?.id as string;
-  const [product, setProduct] = useState<Product | null>(() => {
-    return (
-      currentProducts.find((p) => p.id === productId) ||
-      mockProducts.find((p) => p.id === productId) ||
-      null
-    );
-  });
-  const [loading, setLoading] = useState(!product);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch('/api/products', { cache: 'no-store' })

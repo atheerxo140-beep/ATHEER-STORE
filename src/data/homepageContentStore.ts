@@ -42,7 +42,7 @@ export const currentHomepageContent: HomepageContent =
 globalForContent.currentHomepageContent = currentHomepageContent;
 
 let lastContentSyncTime = 0;
-const CONTENT_CACHE_TTL_MS = 60 * 1000;
+const CONTENT_CACHE_TTL_MS = 1000; // 1 second fast sync to prevent stale content flash
 
 export const getHomepageContent = async (): Promise<HomepageContent> => {
   if (Date.now() - lastContentSyncTime < CONTENT_CACHE_TTL_MS && currentHomepageContent.heroTitleEn) {
@@ -115,6 +115,7 @@ export const updateHomepageContent = async (
 
   Object.assign(currentHomepageContent, updated);
   persistLocalContent(updated);
+  lastContentSyncTime = 0; // Force immediate invalidation across all requests
 
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();

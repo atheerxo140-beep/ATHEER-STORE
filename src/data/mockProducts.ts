@@ -57,7 +57,7 @@ export const currentProducts: Product[] = globalForProducts.currentProducts || l
 globalForProducts.currentProducts = currentProducts;
 
 let lastProductSyncTime = 0;
-const PRODUCT_CACHE_TTL_MS = 15 * 1000; // 15 seconds cache
+const PRODUCT_CACHE_TTL_MS = 1000; // 1 second fast sync to prevent stale product flash
 
 export const getAllProducts = async (): Promise<Product[]> => {
   // If memory cache is fresh and not invalidated, return cached list
