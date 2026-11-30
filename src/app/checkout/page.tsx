@@ -784,7 +784,7 @@ export default function CheckoutPage() {
 
                   <div className="flex justify-between items-center">
                     <span className="text-brand-cream/70">
-                      {language === 'ar' ? `شحن تقديري (${activeZone.nameAr}):` : `Shipping (${activeZone.nameEn} · Provisional):`}
+                      {language === 'ar' ? 'تكاليف الشحن:' : 'Shipping Cost:'}
                     </span>
                     <span className="font-bold">
                       {isFreeShipping ? (
