@@ -901,9 +901,10 @@ export default function AdminOrdersPage() {
                     <div className="flex items-center space-x-3 rtl:space-x-reverse">
                       <div className="w-12 h-14 bg-brand-charcoal relative flex-shrink-0 border border-brand-border/40 overflow-hidden rounded-xs">
                         <Image
-                          src={item.image}
-                          alt={item.productNameEn}
+                          src={item.image || '/images/atheer-emblem-transparent.png'}
+                          alt={item.productNameEn || 'Piece'}
                           fill
+                          unoptimized
                           className="object-cover"
                           sizes="48px"
                         />

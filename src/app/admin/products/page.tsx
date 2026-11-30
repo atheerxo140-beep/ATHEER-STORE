@@ -22,54 +22,7 @@ import {
   Upload,
   Image as ImageIcon,
   Camera,
-  Link as LinkIcon,
 } from 'lucide-react';
-
-const PRESET_GARMENT_IMAGES = [
-  {
-    name: 'Onyx Black Hoodie',
-    url: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Bone Ivory Hoodie',
-    url: 'https://images.unsplash.com/photo-1578587018452-892bacefd3f2?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Washed Charcoal',
-    url: 'https://images.unsplash.com/photo-1618354691373-d851c5c3a990?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Dune Sand Minimal',
-    url: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Crewneck Sweatshirt',
-    url: 'https://images.unsplash.com/photo-1578768079052-aa76e520036c?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Heavyweight T-Shirt',
-    url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?q=80&w=1000&auto=format&fit=crop',
-  },
-];
-
-const PRESET_MODEL_IMAGES = [
-  {
-    name: 'Model Studio Pose',
-    url: 'https://images.unsplash.com/photo-1509967419530-da38b4704bc6?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Editorial Streetwear',
-    url: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Urban Mood',
-    url: 'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?q=80&w=1000&auto=format&fit=crop',
-  },
-  {
-    name: 'Studio Flat Lay',
-    url: 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?q=80&w=1000&auto=format&fit=crop',
-  },
-];
 
 export default function AdminProductsPage() {
   const { language, isRtl } = useLanguage();
@@ -92,7 +45,6 @@ export default function AdminProductsPage() {
   const hoverFileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingPrimary, setUploadingPrimary] = useState(false);
   const [uploadingHover, setUploadingHover] = useState(false);
-  const [showManualUrl, setShowManualUrl] = useState(false);
 
   // Form State
   const initialFormState: Partial<Product> = {
@@ -172,6 +124,10 @@ export default function AdminProductsPage() {
   const handleFileUpload = async (file: File, field: 'image' | 'hoverImage') => {
     if (!file) return;
 
+    // 1. Instant local preview (0ms delay) so the user sees the photo immediately
+    const localPreview = URL.createObjectURL(file);
+    setFormData((prev) => ({ ...prev, [field]: localPreview }));
+
     if (field === 'image') setUploadingPrimary(true);
     else setUploadingHover(true);
 
@@ -191,8 +147,8 @@ export default function AdminProductsPage() {
         setFeedbackMsg({
           type: 'success',
           text: isAr
-            ? `تم رفع ${field === 'image' ? 'صورة المنتج الأساسية' : 'صورة الموديل'} بنجاح من جهازك!`
-            : 'Image successfully uploaded from your device!',
+            ? `تم رفع ${field === 'image' ? 'صورة القطعة الأساسية' : 'صورة الموديل'} بنجاح وحفظها!`
+            : 'Image successfully uploaded and secured!',
         });
         setTimeout(() => setFeedbackMsg(null), 4000);
       } else {
@@ -440,9 +396,10 @@ export default function AdminProductsPage() {
                 <div className="flex items-start space-x-3 rtl:space-x-reverse">
                   <div className="w-16 h-20 bg-brand-stone relative flex-shrink-0 border border-brand-border/60 overflow-hidden rounded-xs">
                     <Image
-                      src={product.image || 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?q=80&w=1000'}
+                      src={product.image || '/images/atheer-emblem-transparent.png'}
                       alt={product.nameEn || 'Garment'}
                       fill
+                      unoptimized
                       className="object-cover"
                       sizes="64px"
                     />
@@ -572,9 +529,10 @@ export default function AdminProductsPage() {
                       <div className="flex items-center space-x-3 rtl:space-x-reverse">
                         <div className="w-12 h-14 bg-brand-stone relative flex-shrink-0 border border-brand-border/40 overflow-hidden rounded-xs group cursor-pointer">
                           <Image
-                            src={product.image || 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?q=80&w=1000'}
+                            src={product.image || '/images/atheer-emblem-transparent.png'}
                             alt={product.nameEn || 'Garment'}
                             fill
+                            unoptimized
                             className="object-cover group-hover:scale-105 transition-transform"
                             sizes="48px"
                           />
@@ -731,16 +689,18 @@ export default function AdminProductsPage() {
                     </div>
 
                     {/* Thumbnail Preview Box */}
-                    <div className="relative w-full h-48 bg-brand-stone/40 border border-brand-border/60 rounded-sm overflow-hidden flex items-center justify-center">
+                    <div className="relative w-full h-52 bg-brand-stone/40 border border-brand-border/60 rounded-sm overflow-hidden flex items-center justify-center">
                       {formData.image ? (
                         <>
-                          <Image
+                          <img
                             src={formData.image}
                             alt="Primary Garment Preview"
-                            fill
-                            className="object-cover"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              console.warn('Image load error for preview:', formData.image);
+                            }}
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end p-2">
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end p-2 pointer-events-none">
                             <span className="text-[10px] text-brand-ivory font-mono">
                               {isAr ? 'معاينة العرض في المتجر' : 'Storefront Preview'}
                             </span>
@@ -797,29 +757,6 @@ export default function AdminProductsPage() {
                         </button>
                       )}
                     </div>
-
-                    {/* Streetwear Presets Selection */}
-                    <div className="pt-2 border-t border-brand-border/40">
-                      <p className="text-[10px] text-brand-cream/60 mb-1.5">
-                        {isAr ? 'أو اختر صورة جاهزة من تصوير أثير:' : 'Or pick an ATHEER studio preset:'}
-                      </p>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {PRESET_GARMENT_IMAGES.slice(0, 3).map((preset) => (
-                          <button
-                            type="button"
-                            key={preset.url}
-                            onClick={() => setFormData((prev) => ({ ...prev, image: preset.url }))}
-                            className={`relative h-12 rounded-xs overflow-hidden border transition-all ${
-                              formData.image === preset.url
-                                ? 'border-brand-gold ring-1 ring-brand-gold'
-                                : 'border-brand-border/60 hover:border-brand-cream/40 opacity-70 hover:opacity-100'
-                            }`}
-                          >
-                            <Image src={preset.url} alt={preset.name} fill className="object-cover" sizes="60px" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </div>
 
                   {/* 2. Secondary / Hover Model Image */}
@@ -837,16 +774,18 @@ export default function AdminProductsPage() {
                     </div>
 
                     {/* Thumbnail Preview Box */}
-                    <div className="relative w-full h-48 bg-brand-stone/40 border border-brand-border/60 rounded-sm overflow-hidden flex items-center justify-center">
+                    <div className="relative w-full h-52 bg-brand-stone/40 border border-brand-border/60 rounded-sm overflow-hidden flex items-center justify-center">
                       {formData.hoverImage ? (
                         <>
-                          <Image
+                          <img
                             src={formData.hoverImage}
                             alt="Hover Model Preview"
-                            fill
-                            className="object-cover"
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              console.warn('Hover image load error for preview:', formData.hoverImage);
+                            }}
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end p-2">
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 hover:opacity-100 transition-opacity flex items-end p-2 pointer-events-none">
                             <span className="text-[10px] text-brand-ivory font-mono">
                               {isAr ? 'تظهر عند تمرير الماوس فوق القطعة' : 'Displays on mouse hover'}
                             </span>
@@ -903,73 +842,7 @@ export default function AdminProductsPage() {
                         </button>
                       )}
                     </div>
-
-                    {/* Model Presets Selection */}
-                    <div className="pt-2 border-t border-brand-border/40">
-                      <p className="text-[10px] text-brand-cream/60 mb-1.5">
-                        {isAr ? 'أو اختر لقطة موديل جاهزة:' : 'Or pick an on-model preset:'}
-                      </p>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {PRESET_MODEL_IMAGES.slice(0, 3).map((preset) => (
-                          <button
-                            type="button"
-                            key={preset.url}
-                            onClick={() => setFormData((prev) => ({ ...prev, hoverImage: preset.url }))}
-                            className={`relative h-12 rounded-xs overflow-hidden border transition-all ${
-                              formData.hoverImage === preset.url
-                                ? 'border-brand-gold ring-1 ring-brand-gold'
-                                : 'border-brand-border/60 hover:border-brand-cream/40 opacity-70 hover:opacity-100'
-                            }`}
-                          >
-                            <Image src={preset.url} alt={preset.name} fill className="object-cover" sizes="60px" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </div>
-                </div>
-
-                {/* Optional Manual URL Accordion */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowManualUrl(!showManualUrl)}
-                    className="text-[11px] text-brand-cream/60 hover:text-brand-gold flex items-center space-x-1.5 rtl:space-x-reverse"
-                  >
-                    <LinkIcon className="w-3.5 h-3.5" />
-                    <span>
-                      {showManualUrl
-                        ? isAr ? 'إخفاء الروابط اليدوية' : 'Hide manual URL inputs'
-                        : isAr ? 'أو أدخل روابط الصور يدوياً (اختياري)' : 'Or enter image URLs manually'}
-                    </span>
-                  </button>
-
-                  {showManualUrl && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3 pt-3 border-t border-brand-border/30">
-                      <div>
-                        <label className="block text-brand-cream/70 mb-1 text-[10px]">
-                          {isAr ? 'رابط الصورة الأساسية المباشر' : 'Primary Direct Image URL'}
-                        </label>
-                        <input
-                          type="url"
-                          value={formData.image || ''}
-                          onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                          className="w-full bg-brand-stone/40 border border-brand-border px-3 py-1.5 text-brand-ivory rounded-xs text-[11px] focus:border-brand-gold focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-brand-cream/70 mb-1 text-[10px]">
-                          {isAr ? 'رابط صورة الموديل (Hover)' : 'Hover Direct Image URL'}
-                        </label>
-                        <input
-                          type="url"
-                          value={formData.hoverImage || ''}
-                          onChange={(e) => setFormData({ ...formData, hoverImage: e.target.value })}
-                          className="w-full bg-brand-stone/40 border border-brand-border px-3 py-1.5 text-brand-ivory rounded-xs text-[11px] focus:border-brand-gold focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
 
