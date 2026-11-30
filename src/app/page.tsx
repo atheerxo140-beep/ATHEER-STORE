@@ -8,7 +8,6 @@ import { FutureTeaser } from '@/components/FutureTeaser';
 import { LuxuryFeatures } from '@/components/LuxuryFeatures';
 import { CartDrawer } from '@/components/CartDrawer';
 import { WhatsAppButton } from '@/components/WhatsAppButton';
-import { StorefrontQrModal } from '@/components/StorefrontQrModal';
 import { Footer } from '@/components/Footer';
 import { FloatingCartToast } from '@/components/FloatingCartToast';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
@@ -104,9 +103,6 @@ export default function HomePage() {
 
       {/* WhatsApp Drop & Sizing Concierge */}
       <WhatsAppButton />
-
-      {/* Permanent Store QR Code Quick Scanner Widget */}
-      <StorefrontQrModal />
 
       {/* Sleek Floating Cart Notification Toast (Video Replica) */}
       <FloatingCartToast />

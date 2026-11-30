@@ -12,7 +12,7 @@ export const defaultHomepageContent: HomepageContent = {
   showStory: true,
   showFutureTeaser: true,
   showFeatures: true,
-  showQrCode: true,
+  showQrCode: false,
   qrTargetUrl: 'https://atheer.store',
   qrTitleEn: 'Scan To Visit ATHEER On Mobile',
   qrTitleAr: 'امسح الرمز لزيارة متجر أثير ومشاركة الكتالوج',

@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
 import { useHomepageContent } from '@/hooks/useHomepageContent';
-import QRCode from 'qrcode';
 import {
   Flame,
   ArrowRight,
@@ -13,7 +12,6 @@ import {
   ShieldCheck,
   Truck,
   Sparkles,
-  QrCode,
   Instagram,
   Facebook,
   Phone,
@@ -33,25 +31,6 @@ export const Footer: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
-  const [footerQrUrl, setFooterQrUrl] = useState('');
-  const [showQrModal, setShowQrModal] = useState(false);
-
-  const targetQr =
-    content.qrTargetUrl?.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://atheer.store');
-
-  useEffect(() => {
-    if (content.showQrCode !== false) {
-      QRCode.toDataURL(targetQr, {
-        errorCorrectionLevel: 'H',
-        margin: 2,
-        width: 320,
-        color: { dark: '#C5A880', light: '#0A0A0A' },
-      })
-        .then(setFooterQrUrl)
-        .catch(console.error);
-    }
-  }, [targetQr, content.showQrCode]);
 
   const [subscribing, setSubscribing] = useState(false);
   const [subMsg, setSubMsg] = useState<string | null>(null);
@@ -237,20 +216,6 @@ export const Footer: React.FC = () => {
                 ? 'شريكك في التميز يجمع جودة النسيج الثقيل والتصميم العصري حول هدف واحد: أناقتك وثقتك.'
                 : 'Strategic fashion atelier uniting 500 GSM heavy craftsmanship and bespoke streetwear around one goal: your distinct presence.'}
             </p>
-
-            {/* Permanent Store QR Discreet Trigger */}
-            {content.showQrCode !== false && footerQrUrl && (
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowQrModal(true)}
-                  className="inline-flex items-center space-x-2 rtl:space-x-reverse px-3 py-1.5 bg-brand-charcoal/80 border border-brand-gold/30 hover:border-brand-gold text-brand-gold text-xs font-mono rounded-xs transition-colors group cursor-pointer"
-                >
-                  <QrCode className="w-3.5 h-3.5 text-brand-gold group-hover:scale-110 transition-transform" />
-                  <span>{isAr ? 'رمز المتجر الدائم QR' : 'Permanent Store QR'}</span>
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Column 1: روابط سريعة (Span 2) */}
@@ -445,46 +410,6 @@ export const Footer: React.FC = () => {
         </div>
       </div>
 
-      {/* Sleek Permanent Store QR Modal */}
-      {showQrModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setShowQrModal(false)}
-        >
-          <div
-            className="bg-brand-charcoal border-2 border-brand-gold rounded-xs p-6 max-w-sm w-full text-center space-y-4 shadow-2xl relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setShowQrModal(false)}
-              className="absolute top-3 right-3 rtl:right-auto rtl:left-3 text-brand-cream/50 hover:text-brand-ivory text-base p-1"
-              aria-label="Close"
-            >
-              ✕
-            </button>
-            <div className="flex items-center justify-center space-x-2 rtl:space-x-reverse text-brand-gold text-xs font-mono font-bold uppercase tracking-wider">
-              <QrCode className="w-4 h-4" />
-              <span>{isAr ? 'رمز متجر أثير الدائم' : 'Permanent Store QR'}</span>
-            </div>
-            <div className="p-3 bg-brand-black border border-brand-gold/60 inline-block rounded-xs shadow-gold">
-              <img src={footerQrUrl} alt="Store QR" className="w-48 h-48 object-contain" />
-            </div>
-            <p className="text-xs text-brand-cream/70 font-sans leading-relaxed">
-              {isAr
-                ? 'امسح الرمز بكاميرا هاتفك لزيارة متجر أثير والاطلاع على تشكيلة الهوديز وطلب القطع في أي وقت.'
-                : 'Point your camera to instantly explore our heavyweight collection and order.'}
-            </p>
-            <a
-              href={targetQr}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block w-full py-2.5 bg-brand-gold text-brand-black font-mono text-xs font-bold uppercase rounded-xs hover:bg-brand-gold-hover transition-colors"
-            >
-              {isAr ? 'فتح الرابط المباشر' : 'Open Direct URL'}
-            </a>
-          </div>
-        </div>
-      )}
     </footer>
   );
 };
