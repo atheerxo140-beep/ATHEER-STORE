@@ -7,7 +7,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useCart } from '@/context/CartContext';
 import { BackButton } from '@/components/BackButton';
 import { Product } from '@/types';
-import { mockProducts } from '@/data/mockProducts';
 import { Heart, ShoppingBag, Trash2, ArrowRight, ArrowLeft, Package, Sparkles } from 'lucide-react';
 
 export default function CustomerWishlistPage() {
@@ -27,10 +26,10 @@ export default function CustomerWishlistPage() {
         if (d.success && Array.isArray(d.products)) {
           setProducts(d.products);
         } else {
-          setProducts(mockProducts);
+          setProducts([]);
         }
       })
-      .catch(() => setProducts(mockProducts))
+      .catch(() => setProducts([]))
       .finally(() => setLoading(false));
   }, []);
 

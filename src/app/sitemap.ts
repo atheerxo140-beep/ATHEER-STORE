@@ -1,11 +1,12 @@
 import { MetadataRoute } from 'next';
-import { mockProducts } from '@/data/mockProducts';
+import { getAllProducts } from '@/data/mockProducts';
 import { getAllPages } from '@/lib/pageService';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://atheer.store';
 
-  const productUrls: MetadataRoute.Sitemap = mockProducts.map((p) => ({
+  const products = await getAllProducts();
+  const productUrls: MetadataRoute.Sitemap = products.map((p) => ({
     url: `${baseUrl}/products/${p.id}`,
     lastModified: new Date(),
     changeFrequency: 'weekly',

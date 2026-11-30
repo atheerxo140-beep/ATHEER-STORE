@@ -1,4 +1,4 @@
-import { mockProducts, currentProducts } from '@/data/mockProducts';
+import { getProductById } from '@/data/mockProducts';
 import { calculateShippingFee, getShippingZoneById, getZoneByGovernorate } from '@/data/shippingZones';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { localOrdersStore, saveLocalOrder, StoredOrder } from '@/data/localOrdersStore';
@@ -147,8 +147,7 @@ export const createOrder = async (input: CreateOrderInput): Promise<OrderCreatio
       };
     }
 
-    const product = currentProducts.find((p) => p.id === itemInput.productId) ||
-      mockProducts.find((p) => p.id === itemInput.productId);
+    const product = await getProductById(itemInput.productId);
 
     if (!product) {
       return {

@@ -10,7 +10,6 @@ import { useCustomerAuth } from '@/context/CustomerAuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useHomepageContent } from '@/hooks/useHomepageContent';
 import { Product } from '@/types';
-import { mockProducts } from '@/data/mockProducts';
 import { matchesProduct } from '@/lib/searchUtils';
 import {
   ShoppingBag,
@@ -49,7 +48,7 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {

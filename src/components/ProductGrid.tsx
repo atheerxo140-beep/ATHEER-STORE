@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { Product } from '@/types';
-import { mockProducts } from '@/data/mockProducts';
 import { ProductCard } from '@/components/ProductCard';
 import { ProductBottomSheet } from '@/components/ProductBottomSheet';
 import { useLanguage } from '@/context/LanguageContext';
@@ -28,7 +27,7 @@ export const ProductGrid: React.FC = () => {
   const { content } = useHomepageContent();
   const { addItem } = useCart();
 
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);

@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import { useLanguage } from '@/context/LanguageContext';
 import { Product } from '@/types';
-import { mockProducts } from '@/data/mockProducts';
 import { adminFetch } from '@/lib/adminAuthClient';
 import {
   Package,
@@ -76,7 +75,7 @@ export default function AdminProductsPage() {
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
 
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'hoodies' | 'sweatshirts' | 'tshirts'>('all');
