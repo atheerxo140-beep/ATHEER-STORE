@@ -21,6 +21,7 @@ export async function GET() {
           cairoShowroomsAr: settings.cairoShowroomsAr,
           socialInstagram: settings.socialInstagram,
           socialTiktok: settings.socialTiktok,
+          socialFacebook: settings.socialFacebook,
         },
       },
       {

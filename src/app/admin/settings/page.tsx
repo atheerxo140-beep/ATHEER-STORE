@@ -14,6 +14,9 @@ import {
   MapPin,
   Globe,
   Instagram,
+  Facebook,
+  Share2,
+  ExternalLink,
   CheckCircle2,
   X,
   ShieldCheck,
@@ -864,42 +867,268 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
-        {/* Egyptian WhatsApp & Concierge Contact */}
-        <div className="bg-brand-charcoal border border-brand-border/80 rounded-sm p-6 space-y-5">
-          <div className="flex items-center space-x-2 rtl:space-x-reverse text-sm font-serif font-black text-brand-ivory">
-            <MessageCircle className="w-4 h-4 text-brand-gold" />
-            <span>{isAr ? 'قنوات خدمة العملاء والواتساب المصري' : 'Customer Service & Egyptian WhatsApp'}</span>
+        {/* ------------------------------------------------------------- */}
+        {/* SOCIAL MEDIA & CONTACT CHANNELS (FOOTER 5 CIRCULAR ICONS)     */}
+        {/* ------------------------------------------------------------- */}
+        <div className="bg-brand-charcoal border-2 border-brand-gold/60 rounded-sm p-6 sm:p-7 space-y-6 shadow-luxury-dark">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-brand-border/60 pb-4">
+            <div className="flex items-center space-x-3 rtl:space-x-reverse">
+              <div className="w-10 h-10 rounded-full bg-brand-gold/15 border border-brand-gold/60 flex items-center justify-center text-brand-gold shadow-gold">
+                <Share2 className="w-5 h-5 text-brand-gold" />
+              </div>
+              <div>
+                <h3 className="text-base font-serif font-black text-brand-ivory flex items-center space-x-2 rtl:space-x-reverse">
+                  <span>{isAr ? 'روابط قنوات التواصل الاجتماعي وصفحات المتجر' : 'Social Media & Contact Channels'}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-brand-gold/20 text-brand-gold border border-brand-gold/40">
+                    {isAr ? 'أيقونات الفوتر الخمسة' : '5 Footer Icons'}
+                  </span>
+                </h3>
+                <p className="text-xs text-brand-cream/70 mt-1">
+                  {isAr
+                    ? 'تحكم كامل ومباشر في روابط الأيقونات الخمسة الدائرية المعروضة لجميع زوار المتجر بالأسفل.'
+                    : 'Full direct control over the 5 circular social and contact icons shown at the bottom of the store.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Live Interactive Footer Icons Preview with direct link testing */}
+            <div className="flex items-center space-x-2 rtl:space-x-reverse p-2 bg-brand-stone/40 border border-brand-border/80 rounded-full self-start sm:self-center">
+              <span className="text-[11px] font-mono text-brand-gold font-bold px-2">
+                {isAr ? 'معاينة حية للمتجر:' : 'Live Preview:'}
+              </span>
+
+              {/* WhatsApp */}
+              <a
+                href={settings.whatsappNumber ? `https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}` : '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={isAr ? 'واتساب' : 'WhatsApp'}
+                className="w-8 h-8 rounded-full bg-brand-charcoal border border-brand-gold/70 text-brand-gold hover:bg-brand-gold hover:text-black flex items-center justify-center transition-all shadow-sm"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+              </a>
+
+              {/* Instagram */}
+              <a
+                href={settings.socialInstagram || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={isAr ? 'إنستغرام' : 'Instagram'}
+                className="w-8 h-8 rounded-full bg-brand-charcoal border border-brand-gold/70 text-brand-gold hover:bg-brand-gold hover:text-black flex items-center justify-center transition-all shadow-sm"
+              >
+                <Instagram className="w-3.5 h-3.5" />
+              </a>
+
+              {/* TikTok */}
+              <a
+                href={settings.socialTiktok || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={isAr ? 'تيك توك' : 'TikTok'}
+                className="w-8 h-8 rounded-full bg-brand-charcoal border border-brand-gold/70 text-brand-gold hover:bg-brand-gold hover:text-black flex items-center justify-center transition-all shadow-sm"
+              >
+                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 3 15.68 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.32V8.92a8.28 8.28 0 0 0 4.91 1.6V7.07a4.8 4.8 0 0 1-1-.38z" />
+                </svg>
+              </a>
+
+              {/* Facebook */}
+              <a
+                href={settings.socialFacebook || '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={isAr ? 'فيسبوك' : 'Facebook'}
+                className="w-8 h-8 rounded-full bg-brand-charcoal border border-brand-gold/70 text-brand-gold hover:bg-brand-gold hover:text-black flex items-center justify-center transition-all shadow-sm"
+              >
+                <Facebook className="w-3.5 h-3.5" />
+              </a>
+
+              {/* Email */}
+              <a
+                href={settings.supportEmail ? `mailto:${settings.supportEmail}` : '#'}
+                title={isAr ? 'البريد الإلكتروني' : 'Email'}
+                className="w-8 h-8 rounded-full bg-brand-charcoal border border-brand-gold/70 text-brand-gold hover:bg-brand-gold hover:text-black flex items-center justify-center transition-all shadow-sm"
+              >
+                <Mail className="w-3.5 h-3.5" />
+              </a>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-brand-cream/80 mb-1">
-                {isAr ? 'رقم الواتساب الرسمي (الصيغة الدولية بدون +)' : 'WhatsApp Number (Intl format, no +)'}
-              </label>
+          {/* All 5 Link Input Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* 1. WhatsApp */}
+            <div className="p-4 bg-brand-stone/30 border border-brand-border/80 rounded-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-2 rtl:space-x-reverse text-xs font-bold text-brand-ivory font-mono">
+                  <span className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center">
+                    <MessageCircle className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{isAr ? '١. رقم الواتساب الرسمي (WhatsApp)' : '1. Official WhatsApp'}</span>
+                </label>
+                {settings.whatsappNumber && (
+                  <a
+                    href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-emerald-400 hover:underline flex items-center space-x-1 rtl:space-x-reverse font-mono"
+                  >
+                    <span>{isAr ? 'تجربة المحادثة ↗' : 'Test Chat ↗'}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
+              </div>
               <input
                 type="text"
-                value={settings.whatsappNumber}
+                value={settings.whatsappNumber || ''}
                 onChange={(e) => setSettings({ ...settings, whatsappNumber: e.target.value })}
-                placeholder="201000000000"
-                className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-sm focus:border-brand-gold focus:outline-none"
+                placeholder="01015993802 أو 201015993802"
+                className="w-full bg-brand-charcoal border border-brand-border px-3 py-2 text-brand-ivory text-xs font-mono rounded-xs focus:border-brand-gold focus:outline-none"
               />
-              <p className="text-[10px] text-brand-gold/70 mt-1">
+              <p className="text-[10px] text-brand-cream/60 leading-normal">
                 {isAr
-                  ? 'اكتب رقمك العادي (مثال: 01012345678 أو 201012345678) — يُستخدم هذا الرقم لاستقبال فواتير الطلبات الجديدة مباشرة من العملاء وتأكيدها، ولزر المحادثة العائم.'
-                  : 'Enter Egyptian mobile (010..., 011...) or international (201...) format — receives incoming order receipts and powers the concierge chat.'}
+                  ? 'رقم الواتساب لاستقبال رسائل وفواتير العملاء مباشرة ولأيقونة المحادثة في الفوتر وزر الواتساب العائم.'
+                  : 'Customer inquiries number, order receipts, and footer icon.'}
               </p>
             </div>
 
-            <div>
-              <label className="block text-brand-cream/80 mb-1">
-                {isAr ? 'البريد الإلكتروني للكونسيرج' : 'Concierge Support Email'}
-              </label>
+            {/* 2. Instagram */}
+            <div className="p-4 bg-brand-stone/30 border border-brand-border/80 rounded-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-2 rtl:space-x-reverse text-xs font-bold text-brand-ivory font-mono">
+                  <span className="w-6 h-6 rounded-full bg-pink-500/20 text-pink-400 border border-pink-500/40 flex items-center justify-center">
+                    <Instagram className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{isAr ? '٢. رابط حساب إنستغرام (Instagram)' : '2. Instagram Profile Link'}</span>
+                </label>
+                {settings.socialInstagram && (
+                  <a
+                    href={settings.socialInstagram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-pink-400 hover:underline flex items-center space-x-1 rtl:space-x-reverse font-mono"
+                  >
+                    <span>{isAr ? 'فتح الحساب ↗' : 'Open Link ↗'}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
+              </div>
+              <input
+                type="url"
+                value={settings.socialInstagram || ''}
+                onChange={(e) => setSettings({ ...settings, socialInstagram: e.target.value })}
+                placeholder="https://instagram.com/atheer.store"
+                className="w-full bg-brand-charcoal border border-brand-border px-3 py-2 text-brand-ivory text-xs font-mono rounded-xs focus:border-brand-gold focus:outline-none"
+              />
+              <p className="text-[10px] text-brand-cream/60 leading-normal">
+                {isAr
+                  ? 'رابط بروفايل الإنستغرام الذي يفتح عند نقر العميل على أيقونة الكاميرا في الفوتر.'
+                  : 'Full Instagram profile URL for the footer icon.'}
+              </p>
+            </div>
+
+            {/* 3. TikTok */}
+            <div className="p-4 bg-brand-stone/30 border border-brand-border/80 rounded-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-2 rtl:space-x-reverse text-xs font-bold text-brand-ivory font-mono">
+                  <span className="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 flex items-center justify-center">
+                    <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 3 15.68 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.32V8.92a8.28 8.28 0 0 0 4.91 1.6V7.07a4.8 4.8 0 0 1-1-.38z" />
+                    </svg>
+                  </span>
+                  <span>{isAr ? '٣. رابط حساب تيك توك (TikTok)' : '3. TikTok Profile Link'}</span>
+                </label>
+                {settings.socialTiktok && (
+                  <a
+                    href={settings.socialTiktok}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-cyan-400 hover:underline flex items-center space-x-1 rtl:space-x-reverse font-mono"
+                  >
+                    <span>{isAr ? 'فتح الحساب ↗' : 'Open Link ↗'}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
+              </div>
+              <input
+                type="url"
+                value={settings.socialTiktok || ''}
+                onChange={(e) => setSettings({ ...settings, socialTiktok: e.target.value })}
+                placeholder="https://tiktok.com/@atheer.store"
+                className="w-full bg-brand-charcoal border border-brand-border px-3 py-2 text-brand-ivory text-xs font-mono rounded-xs focus:border-brand-gold focus:outline-none"
+              />
+              <p className="text-[10px] text-brand-cream/60 leading-normal">
+                {isAr
+                  ? 'رابط حساب التيك توك الرسمي لعلامة أثير الذي يفتح عند نقر العميل على أيقونة التيك توك.'
+                  : 'Official TikTok channel link.'}
+              </p>
+            </div>
+
+            {/* 4. Facebook */}
+            <div className="p-4 bg-brand-stone/30 border border-brand-border/80 rounded-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-2 rtl:space-x-reverse text-xs font-bold text-brand-ivory font-mono">
+                  <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/40 flex items-center justify-center">
+                    <Facebook className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{isAr ? '٤. رابط صفحة فيسبوك (Facebook)' : '4. Facebook Page Link'}</span>
+                </label>
+                {settings.socialFacebook && (
+                  <a
+                    href={settings.socialFacebook}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-blue-400 hover:underline flex items-center space-x-1 rtl:space-x-reverse font-mono"
+                  >
+                    <span>{isAr ? 'فتح الصفحة ↗' : 'Open Link ↗'}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
+              </div>
+              <input
+                type="url"
+                value={settings.socialFacebook || ''}
+                onChange={(e) => setSettings({ ...settings, socialFacebook: e.target.value })}
+                placeholder="https://facebook.com/atheer.store"
+                className="w-full bg-brand-charcoal border border-brand-border px-3 py-2 text-brand-ivory text-xs font-mono rounded-xs focus:border-brand-gold focus:outline-none"
+              />
+              <p className="text-[10px] text-brand-cream/60 leading-normal">
+                {isAr
+                  ? 'رابط صفحة الفيسبوك الرسمية التي تفتح عند نقر العميل على أيقونة الفيسبوك بالفوتر.'
+                  : 'Official Facebook page link for the footer icon.'}
+              </p>
+            </div>
+
+            {/* 5. Support Email */}
+            <div className="md:col-span-2 p-4 bg-brand-stone/30 border border-brand-border/80 rounded-xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-2 rtl:space-x-reverse text-xs font-bold text-brand-ivory font-mono">
+                  <span className="w-6 h-6 rounded-full bg-brand-gold/20 text-brand-gold border border-brand-gold/40 flex items-center justify-center">
+                    <Mail className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{isAr ? '٥. البريد الإلكتروني الرسمي للكونسيرج وخدمة العملاء (Email)' : '5. Concierge & Support Email'}</span>
+                </label>
+                {settings.supportEmail && (
+                  <a
+                    href={`mailto:${settings.supportEmail}`}
+                    className="text-[10px] text-brand-gold hover:underline flex items-center space-x-1 rtl:space-x-reverse font-mono"
+                  >
+                    <span>{isAr ? 'إرسال بريد تجريبي ↗' : 'Send Test Mail ↗'}</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
+              </div>
               <input
                 type="email"
-                value={settings.supportEmail}
+                value={settings.supportEmail || ''}
                 onChange={(e) => setSettings({ ...settings, supportEmail: e.target.value })}
-                className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-sm focus:border-brand-gold focus:outline-none"
+                placeholder="atheerxo140@gmail.com"
+                className="w-full bg-brand-charcoal border border-brand-border px-3 py-2 text-brand-ivory text-xs font-mono rounded-xs focus:border-brand-gold focus:outline-none"
               />
+              <p className="text-[10px] text-brand-cream/60 leading-normal">
+                {isAr
+                  ? 'البريد الإلكتروني الذي يفتح للعملاء عند الضغط على أيقونة الرسالة بالفوتر للتواصل مباشرة.'
+                  : 'Customer inquiries email linked to the footer mail icon.'}
+              </p>
             </div>
           </div>
 
@@ -1339,11 +1568,11 @@ export default function AdminSettingsPage() {
           </div>
         </div>
 
-        {/* Physical Showrooms & Socials */}
+        {/* Physical Showrooms & Flagship Atelier */}
         <div className="bg-brand-charcoal border border-brand-border/80 rounded-sm p-6 space-y-5">
           <div className="flex items-center space-x-2 rtl:space-x-reverse text-sm font-serif font-black text-brand-ivory">
             <MapPin className="w-4 h-4 text-brand-gold" />
-            <span>{isAr ? 'صالات العرض بالقاهرة ومنصات التواصل' : 'Cairo Showrooms & Social Presence'}</span>
+            <span>{isAr ? 'صالات العرض بالقاهرة والمقر الرئيسي' : 'Cairo Showrooms & Flagship Atelier'}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1368,26 +1597,6 @@ export default function AdminSettingsPage() {
                 value={settings.cairoShowroomsAr}
                 onChange={(e) => setSettings({ ...settings, cairoShowroomsAr: e.target.value })}
                 className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-sm focus:border-brand-gold focus:outline-none text-right"
-              />
-            </div>
-
-            <div>
-              <label className="block text-brand-cream/80 mb-1">Instagram URL</label>
-              <input
-                type="url"
-                value={settings.socialInstagram}
-                onChange={(e) => setSettings({ ...settings, socialInstagram: e.target.value })}
-                className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-sm focus:border-brand-gold focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-brand-cream/80 mb-1">TikTok URL</label>
-              <input
-                type="url"
-                value={settings.socialTiktok}
-                onChange={(e) => setSettings({ ...settings, socialTiktok: e.target.value })}
-                className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-sm focus:border-brand-gold focus:outline-none"
               />
             </div>
           </div>
