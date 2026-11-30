@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { CategoryItem } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
+import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 
 const getStorePath = () => getStoreFilePath('categories_store.json');
 
@@ -50,6 +51,28 @@ export function saveCategory(catData: Partial<CategoryItem> & { nameEn: string; 
     console.error('[CategoryService] Failed to write categories', e);
   }
 
+  // Sync to Supabase if configured
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = getSupabaseServer();
+      if (supabase) {
+        supabase.from('categories').upsert({
+          id: toSave.id,
+          name_en: toSave.nameEn,
+          name_ar: toSave.nameAr,
+          slug: toSave.slug,
+          description_en: toSave.descriptionEn,
+          description_ar: toSave.descriptionAr,
+          image_url: toSave.image,
+          sort_order: toSave.order,
+          is_active: toSave.isActive,
+        }).then(({ error }) => {
+          if (error) console.warn('[CategoryService] Supabase sync note:', error.message);
+        });
+      }
+    } catch (sbErr) {}
+  }
+
   return toSave;
 }
 
@@ -60,9 +83,19 @@ export function deleteCategory(id: string): boolean {
 
   try {
     fs.writeFileSync(getStorePath(), JSON.stringify(filtered, null, 2), 'utf8');
-    return true;
   } catch (e) {
     console.error('[CategoryService] Failed to delete category', e);
     return false;
   }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = getSupabaseServer();
+      if (supabase) {
+        supabase.from('categories').delete().eq('id', id).then(() => {});
+      }
+    } catch (e) {}
+  }
+
+  return true;
 }
