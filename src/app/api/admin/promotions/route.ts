@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const promos = getAllPromotions();
+    const promos = await getAllPromotions();
     return NextResponse.json({ success: true, promotions: promos }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: NO_CACHE_HEADERS });
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const created = createPromotion(body);
+    const created = await createPromotion(body);
     return NextResponse.json({ success: true, promotion: created }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: NO_CACHE_HEADERS });
@@ -55,7 +55,7 @@ export async function PUT(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ success: false, error: 'Promotion ID is required' }, { status: 400, headers: NO_CACHE_HEADERS });
     }
-    const updated = updatePromotion(id, updates);
+    const updated = await updatePromotion(id, updates);
     return NextResponse.json({ success: !!updated, promotion: updated }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: NO_CACHE_HEADERS });
@@ -83,7 +83,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'ID required' }, { status: 400, headers: NO_CACHE_HEADERS });
     }
 
-    const deleted = deletePromotion(id);
+    const deleted = await deletePromotion(id);
     return NextResponse.json({ success: deleted, id }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: NO_CACHE_HEADERS });

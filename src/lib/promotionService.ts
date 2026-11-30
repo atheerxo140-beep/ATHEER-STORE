@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
+import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
+import { cleanMojibake } from '@/lib/encodingUtils';
 
 export interface PromotionRule {
   id: string;
@@ -30,7 +32,7 @@ function getPromotionsStorePath(): string {
   }
 }
 
-function readPromotions(): PromotionRule[] {
+function readLocalPromotions(): PromotionRule[] {
   try {
     const storePath = getPromotionsStorePath();
     if (fs.existsSync(storePath)) {
@@ -42,7 +44,7 @@ function readPromotions(): PromotionRule[] {
   return [];
 }
 
-function writePromotions(promos: PromotionRule[]) {
+function writeLocalPromotions(promos: PromotionRule[]) {
   try {
     const storePath = getPromotionsStorePath();
     fs.writeFileSync(storePath, JSON.stringify(promos, null, 2), 'utf8');
@@ -51,115 +53,173 @@ function writePromotions(promos: PromotionRule[]) {
   }
 }
 
-export function getAllPromotions(): PromotionRule[] {
-  return readPromotions();
+// Global in-memory cache
+const globalForPromotions = global as unknown as { currentPromotions?: PromotionRule[] };
+export const currentPromotions: PromotionRule[] =
+  globalForPromotions.currentPromotions || readLocalPromotions();
+globalForPromotions.currentPromotions = currentPromotions;
+
+let lastPromoSyncTime = 0;
+const PROMO_CACHE_TTL_MS = 1000;
+
+async function persistPromotionsState(): Promise<void> {
+  writeLocalPromotions(currentPromotions);
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        await supabase.from('store_settings').upsert({
+          id: 'promotions_row',
+          cairo_showrooms_ar: JSON.stringify(currentPromotions),
+          updated_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.warn('[promotionService] Supabase store_settings upsert error:', err);
+      }
+    }
+  }
+}
+
+export async function fetchPromotionsFromDb(): Promise<PromotionRule[]> {
+  if (Date.now() - lastPromoSyncTime < PROMO_CACHE_TTL_MS && currentPromotions.length > 0) {
+    return currentPromotions;
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('cairo_showrooms_ar')
+          .eq('id', 'promotions_row')
+          .maybeSingle();
+
+        if (!error && data && data.cairo_showrooms_ar) {
+          try {
+            const raw = cleanMojibake(data.cairo_showrooms_ar);
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              currentPromotions.length = 0;
+              currentPromotions.push(...parsed);
+              lastPromoSyncTime = Date.now();
+              writeLocalPromotions(currentPromotions);
+              return currentPromotions;
+            }
+          } catch (jsonErr) {
+            console.error('[promotionService] Failed to parse promotions from Supabase:', jsonErr);
+          }
+        }
+      } catch (err) {
+        console.warn('[promotionService] Supabase fetch error:', err);
+      }
+    }
+  }
+
+  lastPromoSyncTime = Date.now();
+  return currentPromotions;
+}
+
+export async function getAllPromotions(): Promise<PromotionRule[]> {
+  return fetchPromotionsFromDb();
 }
 
 export function getPromotionByCode(code: string): PromotionRule | undefined {
   if (!code) return undefined;
   const clean = code.trim().toUpperCase();
-  return readPromotions().find((p) => p.code?.toUpperCase() === clean && p.isActive);
+  return currentPromotions.find((p) => p.code?.toUpperCase() === clean && p.isActive);
 }
 
-export function createPromotion(promo: Omit<PromotionRule, 'id' | 'timesUsed'>): PromotionRule {
-  const promos = readPromotions();
+export async function createPromotion(promo: Omit<PromotionRule, 'id' | 'timesUsed'>): Promise<PromotionRule> {
   const newPromo: PromotionRule = {
     ...promo,
     id: `promo-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
     code: promo.code ? promo.code.trim().toUpperCase() : undefined,
     timesUsed: 0,
   };
-  promos.push(newPromo);
-  writePromotions(promos);
+
+  currentPromotions.push(newPromo);
+  await persistPromotionsState();
+  lastPromoSyncTime = 0;
   return newPromo;
 }
 
-export function updatePromotion(id: string, updates: Partial<PromotionRule>): PromotionRule | null {
-  const promos = readPromotions();
-  const idx = promos.findIndex((p) => p.id === id);
+export async function updatePromotion(id: string, updates: Partial<PromotionRule>): Promise<PromotionRule | null> {
+  const idx = currentPromotions.findIndex((p) => p.id === id);
   if (idx === -1) return null;
 
-  promos[idx] = {
-    ...promos[idx],
+  currentPromotions[idx] = {
+    ...currentPromotions[idx],
     ...updates,
-    code: updates.code ? updates.code.trim().toUpperCase() : promos[idx].code,
+    code: updates.code ? updates.code.trim().toUpperCase() : currentPromotions[idx].code,
   };
-  writePromotions(promos);
 
-  // Synchronize isActive status with couponsStore and homepage if code exists
-  if (updates.isActive !== undefined && promos[idx].code) {
+  await persistPromotionsState();
+  lastPromoSyncTime = 0;
+
+  // Synchronize isActive status with couponsStore if code exists
+  if (updates.isActive !== undefined && currentPromotions[idx].code) {
     try {
-      const { toggleCouponActive, getCoupons } = require('@/data/couponsStore');
-      const allCoupons = getCoupons ? getCoupons() : [];
-      const matching = allCoupons.find((c: any) => c.code?.toUpperCase() === promos[idx].code?.toUpperCase());
+      const { toggleCouponActive, getAllCoupons } = require('@/data/couponsStore');
+      const allCoupons = getAllCoupons ? getAllCoupons() : [];
+      const matching = allCoupons.find((c: any) => c.code?.toUpperCase() === currentPromotions[idx].code?.toUpperCase());
       if (matching && matching.isActive !== updates.isActive) {
         toggleCouponActive(matching.id);
       }
     } catch (e) {}
   }
 
-  return promos[idx];
+  return currentPromotions[idx];
 }
 
-export function deletePromotion(idOrCode: string): boolean {
-  const promos = readPromotions();
+export async function deletePromotion(idOrCode: string): Promise<boolean> {
   const clean = idOrCode.trim();
-  const target = promos.find(
+  const target = currentPromotions.find(
     (p) => p.id === clean || (p.code && p.code.toUpperCase() === clean.toUpperCase())
   );
-  const filtered = promos.filter(
-    (p) => p.id !== clean && (!p.code || p.code.toUpperCase() !== clean.toUpperCase())
+  const idx = currentPromotions.findIndex(
+    (p) => p.id === clean || (p.code && p.code.toUpperCase() === clean.toUpperCase())
   );
-  if (filtered.length !== promos.length) {
-    writePromotions(filtered);
 
-    // Sync deletion across couponsStore and homepage_content
-    if (target?.code) {
-      try {
-        const { deleteCoupon } = require('@/data/couponsStore');
-        if (typeof deleteCoupon === 'function') {
-          deleteCoupon(target.code);
-        }
-      } catch (e) {}
+  if (idx === -1) return false;
 
-      try {
-        const hpPath = path.join(process.cwd(), 'src', 'data', 'homepage_content.json');
-        if (fs.existsSync(hpPath)) {
-          const hp = JSON.parse(fs.readFileSync(hpPath, 'utf8'));
-          if (Array.isArray(hp.promoOffers)) {
-            hp.promoOffers = hp.promoOffers.filter(
-              (o: any) => o.couponCode?.toUpperCase() !== target.code?.toUpperCase() && o.id !== target.id
-            );
-            fs.writeFileSync(hpPath, JSON.stringify(hp, null, 2), 'utf8');
-          }
-        }
-      } catch (e) {}
-    }
+  currentPromotions.splice(idx, 1);
+  await persistPromotionsState();
+  lastPromoSyncTime = 0;
 
-    return true;
+  // Sync deletion across couponsStore and homepage_content
+  if (target?.code) {
+    try {
+      const { deleteCoupon } = require('@/data/couponsStore');
+      if (typeof deleteCoupon === 'function') {
+        deleteCoupon(target.code);
+      }
+    } catch (e) {}
   }
-  return false;
+
+  return true;
 }
 
 export function syncPromoCodeStatus(code: string, isActive: boolean, isDeleted = false): void {
   if (!code) return;
   const clean = code.trim().toUpperCase();
-  const promos = readPromotions();
   if (isDeleted) {
-    const filtered = promos.filter((p) => p.code?.toUpperCase() !== clean);
-    if (filtered.length !== promos.length) {
-      writePromotions(filtered);
+    const idx = currentPromotions.findIndex((p) => p.code?.toUpperCase() === clean);
+    if (idx !== -1) {
+      currentPromotions.splice(idx, 1);
+      persistPromotionsState();
     }
   } else {
     let modified = false;
-    for (const p of promos) {
+    for (const p of currentPromotions) {
       if (p.code?.toUpperCase() === clean) {
         p.isActive = isActive;
         modified = true;
       }
     }
     if (modified) {
-      writePromotions(promos);
+      persistPromotionsState();
     }
   }
 }
@@ -184,7 +244,7 @@ export function evaluateCartPromotions(
   subtotal: number,
   enteredCode?: string
 ): PromotionEvaluationResult {
-  const activePromos = readPromotions().filter((p) => p.isActive);
+  const activePromos = currentPromotions.filter((p) => p.isActive);
   const result: PromotionEvaluationResult = {
     appliedDiscount: 0,
     freeShippingQualified: subtotal >= 1800,
@@ -222,10 +282,10 @@ export function evaluateCartPromotions(
     }
   }
 
-  // 2. Automatic Promotions (e.g. 4 items bundle if no code entered)
+  // 2. Automatic Promotions (e.g. 2+ items bundle if no code entered)
   if (result.appliedDiscount === 0 && !cleanCode) {
     const autoBundle = activePromos.find(
-      (p) => p.isAutomatic && p.type === 'bundle_items' && (p.minItemsRequired || 4) <= totalItemCount
+      (p) => p.isAutomatic && p.type === 'bundle_items' && (p.minItemsRequired || 2) <= totalItemCount
     );
 
     if (autoBundle && subtotal >= (autoBundle.minSpendEgp || 0)) {
