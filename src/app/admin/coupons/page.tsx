@@ -8,6 +8,7 @@ import {
   Tag,
   Plus,
   Trash2,
+  Edit2,
   CheckCircle2,
   XCircle,
   RefreshCw,
@@ -35,6 +36,17 @@ export default function AdminCouponsPage() {
   const [batchLoading, setBatchLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
+  const [editFormData, setEditFormData] = useState({
+    code: '',
+    discountType: 'percentage' as 'percentage' | 'fixed',
+    discountValue: 10,
+    minOrderAmount: 1000,
+    usageLimit: 200,
+    isActive: true,
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Form State
@@ -94,6 +106,61 @@ export default function AdminCouponsPage() {
       setFeedbackMsg({ type: 'error', text: err.message });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleOpenEdit = (coupon: Coupon) => {
+    setEditingCoupon(coupon);
+    setEditFormData({
+      code: coupon.code,
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+      minOrderAmount: coupon.minOrderAmount || 0,
+      usageLimit: coupon.usageLimit || 200,
+      isActive: coupon.isActive,
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCoupon) return;
+    setEditSubmitting(true);
+    try {
+      const res = await adminFetch('/api/admin/coupons', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'UPDATE',
+          id: editingCoupon.id,
+          code: editFormData.code.toUpperCase().trim(),
+          discountType: editFormData.discountType,
+          discountValue: Number(editFormData.discountValue),
+          minOrderAmount: Number(editFormData.minOrderAmount),
+          usageLimit: Number(editFormData.usageLimit),
+          isActive: editFormData.isActive,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success && data.coupon) {
+        setCoupons((prev) =>
+          prev.map((c) => (c.id === editingCoupon.id ? data.coupon : c))
+        );
+        setFeedbackMsg({
+          type: 'success',
+          text: isAr ? `تم تحديث بيانات كود الخصم "${data.coupon.code}" بنجاح!` : `Coupon "${data.coupon.code}" updated successfully!`,
+        });
+        setIsEditModalOpen(false);
+        setEditingCoupon(null);
+        setTimeout(() => setFeedbackMsg(null), 3500);
+      } else {
+        setFeedbackMsg({ type: 'error', text: data.error || 'Failed to update coupon' });
+      }
+    } catch (err: any) {
+      setFeedbackMsg({ type: 'error', text: err.message });
+    } finally {
+      setEditSubmitting(false);
     }
   };
 
@@ -351,6 +418,16 @@ export default function AdminCouponsPage() {
             </button>
           )}
 
+          {/* Link to Bundle Promotions */}
+          <Link
+            href="/admin/promotions"
+            className="px-3 py-2 bg-brand-stone/40 hover:bg-brand-stone border border-brand-gold/40 text-brand-gold text-xs font-mono font-bold rounded-xs transition-colors flex items-center space-x-1.5 rtl:space-x-reverse"
+            title={isAr ? 'إدارة عروض الباندل والتخفيضات التلقائية' : 'Manage Bundle Deals'}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{isAr ? 'عروض وتخفيضات الباندل' : 'Bundle Deals'}</span>
+          </Link>
+
           {/* Refresh */}
           <button
             type="button"
@@ -515,11 +592,19 @@ export default function AdminCouponsPage() {
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-brand-border/40">
                   <button
                     type="button"
+                    onClick={() => handleOpenEdit(coupon)}
+                    className="py-1.5 px-3 border border-brand-border bg-brand-stone/40 hover:bg-brand-stone text-brand-gold text-xs font-bold rounded-xs flex items-center space-x-1.5 rtl:space-x-reverse"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-brand-gold" />
+                    <span>{isAr ? 'تعديل الكوبون' : 'Edit'}</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleDeleteCoupon(coupon.id, coupon.code)}
                     className="py-1.5 px-3 border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 text-rose-300 text-xs font-bold rounded-xs flex items-center space-x-1.5 rtl:space-x-reverse"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    <span>{isAr ? 'حذف الكوبون نهائياً' : 'Delete'}</span>
+                    <span>{isAr ? 'حذف' : 'Delete'}</span>
                   </button>
                 </div>
               </div>
@@ -633,16 +718,26 @@ export default function AdminCouponsPage() {
                       </button>
                     </td>
 
-                    {/* Delete Action */}
+                    {/* Edit & Delete Actions */}
                     <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCoupon(coupon.id, coupon.code)}
-                        className="p-2 text-rose-400/70 hover:text-rose-400 hover:bg-rose-950/40 border border-transparent hover:border-rose-500/40 rounded-xs transition-colors"
-                        title={isAr ? `حذف كود ${coupon.code} نهائياً` : `Delete ${coupon.code}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center justify-center space-x-1.5 rtl:space-x-reverse">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(coupon)}
+                          className="p-2 text-brand-cream/70 hover:text-brand-gold hover:bg-brand-stone/40 border border-transparent hover:border-brand-gold/40 rounded-xs transition-colors"
+                          title={isAr ? `تعديل كود ${coupon.code}` : `Edit ${coupon.code}`}
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCoupon(coupon.id, coupon.code)}
+                          className="p-2 text-rose-400/70 hover:text-rose-400 hover:bg-rose-950/40 border border-transparent hover:border-rose-500/40 rounded-xs transition-colors"
+                          title={isAr ? `حذف كود ${coupon.code} نهائياً` : `Delete ${coupon.code}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -764,6 +859,140 @@ export default function AdminCouponsPage() {
                   className="px-5 py-2 bg-brand-gold text-brand-black font-bold uppercase tracking-wider rounded-xs hover:bg-brand-gold-hover shadow-gold"
                 >
                   {isAr ? 'تأكيد وحفظ الكوبون' : 'Save Coupon'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* EDIT COUPON MODAL */}
+      {isEditModalOpen && editingCoupon && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-brand-charcoal border border-brand-gold/60 w-full max-w-md max-h-[92vh] overflow-y-auto rounded-xs p-4 sm:p-6 shadow-2xl space-y-5 font-mono text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-brand-border/80">
+              <div className="flex items-center space-x-2 rtl:space-x-reverse">
+                <Edit2 className="w-4 h-4 text-brand-gold" />
+                <div>
+                  <span className="text-[10px] text-brand-gold uppercase tracking-widest font-bold">
+                    {isAr ? 'تعديل الكوبون' : 'Edit Coupon'}
+                  </span>
+                  <h3 className="text-lg font-black text-brand-ivory font-serif">
+                    {isAr ? `تعديل كود: ${editingCoupon.code}` : `Edit Code: ${editingCoupon.code}`}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                className="text-brand-cream/60 hover:text-brand-ivory"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div>
+                <label className="block text-brand-cream/80 mb-1">
+                  {isAr ? 'كود الخصم (أحرف إنجليزية كبيرة) *' : 'Promo Code (Uppercase) *'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editFormData.code}
+                  onChange={(e) => setEditFormData({ ...editFormData, code: e.target.value.toUpperCase() })}
+                  className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-gold font-bold tracking-wider rounded-xs focus:border-brand-gold focus:outline-none uppercase"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-brand-cream/80 mb-1">
+                    {isAr ? 'نوع الخصم *' : 'Discount Type *'}
+                  </label>
+                  <select
+                    value={editFormData.discountType}
+                    onChange={(e) => setEditFormData({ ...editFormData, discountType: e.target.value as any })}
+                    className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-xs focus:border-brand-gold focus:outline-none"
+                  >
+                    <option value="percentage">{isAr ? 'نسبة مئوية (%)' : 'Percentage (%)'}</option>
+                    <option value="fixed">{isAr ? 'مبلغ كاش ثابت (ج.م)' : 'Fixed Amount (EGP)'}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-brand-cream/80 mb-1">
+                    {editFormData.discountType === 'percentage'
+                      ? isAr ? 'نسبة الخصم (%) *' : 'Percentage (%) *'
+                      : isAr ? 'قيمة الخصم (ج.م) *' : 'Amount (EGP) *'}
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={editFormData.discountType === 'percentage' ? 100 : 10000}
+                    value={editFormData.discountValue}
+                    onChange={(e) => setEditFormData({ ...editFormData, discountValue: Number(e.target.value) })}
+                    className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-xs focus:border-brand-gold focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-brand-cream/80 mb-1">
+                    {isAr ? 'الحد الأدنى للطلب (ج.م)' : 'Min Order (EGP)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editFormData.minOrderAmount}
+                    onChange={(e) => setEditFormData({ ...editFormData, minOrderAmount: Number(e.target.value) })}
+                    className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-xs focus:border-brand-gold focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-brand-cream/80 mb-1">
+                    {isAr ? 'أقصى عدد مرات استخدام' : 'Usage Limit'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editFormData.usageLimit}
+                    onChange={(e) => setEditFormData({ ...editFormData, usageLimit: Number(e.target.value) })}
+                    className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-xs focus:border-brand-gold focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-brand-cream/80 mb-1">
+                  {isAr ? 'حالة الكود *' : 'Status *'}
+                </label>
+                <select
+                  value={editFormData.isActive ? 'active' : 'inactive'}
+                  onChange={(e) => setEditFormData({ ...editFormData, isActive: e.target.value === 'active' })}
+                  className="w-full bg-brand-stone/40 border border-brand-border px-3 py-2 text-brand-ivory rounded-xs focus:border-brand-gold focus:outline-none"
+                >
+                  <option value="active">{isAr ? 'نشط (متاح للعملاء استخدامه)' : 'Active'}</option>
+                  <option value="inactive">{isAr ? 'معطل / ملغي (موقف مؤقتاً)' : 'Inactive'}</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 rtl:space-x-reverse pt-3 border-t border-brand-border/60">
+                <button
+                  type="button"
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="px-4 py-2 border border-brand-border text-brand-cream/80 hover:text-brand-ivory rounded-xs"
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="px-5 py-2 bg-brand-gold text-brand-black font-bold uppercase tracking-wider rounded-xs hover:bg-brand-gold-hover shadow-gold"
+                >
+                  {editSubmitting ? (isAr ? 'جاري الحفظ...' : 'Saving...') : (isAr ? 'حفظ التعديلات' : 'Save Changes')}
                 </button>
               </div>
             </form>

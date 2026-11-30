@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getAllCoupons,
+  fetchCouponsFromDb,
   createCoupon,
+  updateCoupon,
   toggleCouponActive,
   deleteCoupon,
   clearAllCoupons,
@@ -11,6 +13,8 @@ import {
 import { verifyAdminRequest } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
 
 export async function GET(req: NextRequest) {
   const auth = await verifyAdminRequest(req);
@@ -18,7 +22,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const coupons = getAllCoupons();
+  const coupons = await fetchCouponsFromDb();
   return NextResponse.json({
     success: true,
     count: coupons.length,
@@ -43,7 +47,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const created = createCoupon({
+    const created = await createCoupon({
       code,
       discountType,
       discountValue,
@@ -69,7 +73,7 @@ export async function PUT(req: NextRequest) {
 
     // Batch Actions
     if (body.action === 'deactivate_all') {
-      const updated = toggleAllCoupons(false);
+      const updated = await toggleAllCoupons(false);
       return NextResponse.json({
         success: true,
         message: 'All coupons deactivated successfully.',
@@ -78,7 +82,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (body.action === 'activate_all') {
-      const updated = toggleAllCoupons(true);
+      const updated = await toggleAllCoupons(true);
       return NextResponse.json({
         success: true,
         message: 'All coupons activated successfully.',
@@ -87,7 +91,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (body.action === 'reset_defaults') {
-      const updated = resetDefaultCoupons();
+      const updated = await resetDefaultCoupons();
       return NextResponse.json({
         success: true,
         message: 'Default coupons restored successfully.',
@@ -95,12 +99,38 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const { id } = body;
+    const { id, ...updates } = body;
     if (!id) {
       return NextResponse.json({ success: false, error: 'Coupon ID or action is required.' }, { status: 400 });
     }
 
-    const toggled = toggleCouponActive(id);
+    // Check if this is a full edit or a simple toggle
+    const hasEditFields =
+      updates.code !== undefined ||
+      updates.discountType !== undefined ||
+      updates.discountValue !== undefined ||
+      updates.minOrderAmount !== undefined ||
+      updates.usageLimit !== undefined;
+
+    if (hasEditFields || body.action === 'UPDATE') {
+      const updated = await updateCoupon(id, {
+        ...(updates.code && { code: updates.code }),
+        ...(updates.discountType && { discountType: updates.discountType }),
+        ...(typeof updates.discountValue === 'number' && { discountValue: updates.discountValue }),
+        ...(typeof updates.minOrderAmount === 'number' && { minOrderAmount: updates.minOrderAmount }),
+        ...(updates.usageLimit !== undefined && { usageLimit: Number(updates.usageLimit) || undefined }),
+        ...(typeof updates.isActive === 'boolean' && { isActive: updates.isActive }),
+      });
+
+      if (!updated) {
+        return NextResponse.json({ success: false, error: 'Coupon not found.' }, { status: 404 });
+      }
+
+      return NextResponse.json({ success: true, coupon: updated });
+    }
+
+    // Default: Toggle active/inactive
+    const toggled = await toggleCouponActive(id);
     if (!toggled) {
       return NextResponse.json({ success: false, error: 'Coupon not found.' }, { status: 404 });
     }
@@ -124,7 +154,7 @@ export async function DELETE(req: NextRequest) {
 
     // Wipe all coupons
     if (all === 'true') {
-      clearAllCoupons();
+      await clearAllCoupons();
       return NextResponse.json({
         success: true,
         message: 'All coupons deleted successfully.',
@@ -135,7 +165,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Coupon ID is required.' }, { status: 400 });
     }
 
-    const deleted = deleteCoupon(id);
+    const deleted = await deleteCoupon(id);
     if (!deleted) {
       return NextResponse.json({ success: false, error: 'Coupon not found.' }, { status: 404 });
     }

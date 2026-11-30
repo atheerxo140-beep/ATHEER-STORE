@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCouponByCode } from '@/data/couponsStore';
+import { getCouponByCode, fetchCouponsFromDb } from '@/data/couponsStore';
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
       }
     } catch (e) {}
 
+    await fetchCouponsFromDb();
     const coupon = getCouponByCode(cleanCode);
     if (!coupon) {
       return NextResponse.json(

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
+import { cleanMojibake } from '@/lib/encodingUtils';
 
 export const defaultCoupons: Coupon[] = [
   {
@@ -63,13 +64,12 @@ function getCouponsJsonPath(): string {
 function loadCouponsFromDisk(): Coupon[] {
   const filePath = getCouponsJsonPath();
   if (typeof window !== 'undefined' || !fs || !fs.existsSync || !filePath) {
-    return [];
+    return [...defaultCoupons];
   }
   try {
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf8');
       const parsed = JSON.parse(data);
-      // Honor empty array [] cleanly so deleting all coupons persists
       if (Array.isArray(parsed)) {
         return parsed;
       }
@@ -77,7 +77,7 @@ function loadCouponsFromDisk(): Coupon[] {
   } catch (err) {
     console.error('[CouponsStore] Error reading coupons_store.json:', err);
   }
-  return [];
+  return [...defaultCoupons];
 }
 
 function persistCouponsToDisk(coupons: Coupon[]): void {
@@ -89,6 +89,33 @@ function persistCouponsToDisk(coupons: Coupon[]): void {
     fs.writeFileSync(filePath, JSON.stringify(coupons, null, 2), 'utf8');
   } catch (err) {
     console.warn('[CouponsStore] Notice: Could not write coupons to disk');
+  }
+}
+
+const globalForCoupons = global as unknown as { currentCoupons?: Coupon[] };
+export const currentCoupons: Coupon[] = globalForCoupons.currentCoupons || loadCouponsFromDisk();
+globalForCoupons.currentCoupons = currentCoupons;
+
+let lastCouponSyncTime = 0;
+const COUPON_CACHE_TTL_MS = 1000;
+
+// Durable cloud persistence to Supabase
+async function persistCouponsState(): Promise<void> {
+  persistCouponsToDisk(currentCoupons);
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        await supabase.from('store_settings').upsert({
+          id: 'coupons_row',
+          cairo_showrooms_ar: JSON.stringify(currentCoupons),
+          updated_at: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.warn('[CouponsStore] Error saving coupons to store_settings:', err);
+      }
+    }
   }
 }
 
@@ -120,17 +147,45 @@ async function syncCouponToSupabase(coupon: Coupon, action: 'upsert' | 'delete')
   }
 }
 
-const globalForCoupons = global as unknown as { currentCoupons?: Coupon[] };
-export const currentCoupons: Coupon[] = globalForCoupons.currentCoupons || loadCouponsFromDisk();
-globalForCoupons.currentCoupons = currentCoupons;
-
-// Ensure initial JSON file exists if not present
-try {
-  const p = getCouponsJsonPath();
-  if (typeof window === 'undefined' && fs?.existsSync && p && !fs.existsSync(p)) {
-    persistCouponsToDisk(currentCoupons);
+export const fetchCouponsFromDb = async (): Promise<Coupon[]> => {
+  if (Date.now() - lastCouponSyncTime < COUPON_CACHE_TTL_MS && currentCoupons.length > 0) {
+    return currentCoupons;
   }
-} catch (e) {}
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseServer();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('cairo_showrooms_ar')
+          .eq('id', 'coupons_row')
+          .maybeSingle();
+
+        if (!error && data && data.cairo_showrooms_ar) {
+          try {
+            const raw = cleanMojibake(data.cairo_showrooms_ar);
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              currentCoupons.length = 0;
+              currentCoupons.push(...parsed);
+              lastCouponSyncTime = Date.now();
+              persistCouponsToDisk(currentCoupons);
+              return currentCoupons;
+            }
+          } catch (jsonErr) {
+            console.error('[CouponsStore] Failed to parse coupons from Supabase:', jsonErr);
+          }
+        }
+      } catch (err) {
+        console.warn('[CouponsStore] Supabase fetch error:', err);
+      }
+    }
+  }
+
+  lastCouponSyncTime = Date.now();
+  return currentCoupons;
+};
 
 export const getAllCoupons = (): Coupon[] => {
   return currentCoupons;
@@ -139,10 +194,10 @@ export const getAllCoupons = (): Coupon[] => {
 export const getCouponByCode = (code: string): Coupon | undefined => {
   if (!code) return undefined;
   const clean = code.trim().toUpperCase();
-  return currentCoupons.find((c) => c.code === clean && c.isActive);
+  return currentCoupons.find((c) => c.code.toUpperCase() === clean && c.isActive);
 };
 
-export const createCoupon = (coupon: Omit<Coupon, 'id' | 'timesUsed' | 'createdAt'>): Coupon => {
+export const createCoupon = async (coupon: Omit<Coupon, 'id' | 'timesUsed' | 'createdAt'>): Promise<Coupon> => {
   const newCoupon: Coupon = {
     ...coupon,
     id: `coup_${Date.now()}`,
@@ -151,20 +206,45 @@ export const createCoupon = (coupon: Omit<Coupon, 'id' | 'timesUsed' | 'createdA
     isActive: coupon.isActive !== undefined ? coupon.isActive : true,
     createdAt: new Date().toISOString(),
   };
+
   currentCoupons.unshift(newCoupon);
-  persistCouponsToDisk(currentCoupons);
+  await persistCouponsState();
   syncCouponToSupabase(newCoupon, 'upsert');
+  lastCouponSyncTime = 0;
   return newCoupon;
 };
 
-export const toggleCouponActive = (idOrCode: string): Coupon | null => {
+export const updateCoupon = async (
+  idOrCode: string,
+  updates: Partial<Omit<Coupon, 'id' | 'createdAt'>>
+): Promise<Coupon | null> => {
+  const clean = idOrCode.trim();
+  const c = currentCoupons.find(
+    (coup) => coup.id === clean || coup.code.toUpperCase() === clean.toUpperCase()
+  );
+  if (!c) return null;
+
+  if (updates.code) c.code = updates.code.trim().toUpperCase();
+  if (updates.discountType) c.discountType = updates.discountType;
+  if (typeof updates.discountValue === 'number') c.discountValue = updates.discountValue;
+  if (typeof updates.minOrderAmount === 'number') c.minOrderAmount = updates.minOrderAmount;
+  if (updates.usageLimit !== undefined) c.usageLimit = updates.usageLimit;
+  if (typeof updates.isActive === 'boolean') c.isActive = updates.isActive;
+
+  await persistCouponsState();
+  syncCouponToSupabase(c, 'upsert');
+  lastCouponSyncTime = 0;
+  return c;
+};
+
+export const toggleCouponActive = async (idOrCode: string): Promise<Coupon | null> => {
   const clean = idOrCode.trim();
   const c = currentCoupons.find(
     (coup) => coup.id === clean || coup.code.toUpperCase() === clean.toUpperCase()
   );
   if (!c) return null;
   c.isActive = !c.isActive;
-  persistCouponsToDisk(currentCoupons);
+  await persistCouponsState();
   syncCouponToSupabase(c, 'upsert');
 
   try {
@@ -172,17 +252,18 @@ export const toggleCouponActive = (idOrCode: string): Coupon | null => {
     syncPromoCodeStatus(c.code, c.isActive);
   } catch (e) {}
 
+  lastCouponSyncTime = 0;
   return c;
 };
 
-export const deleteCoupon = (idOrCode: string): boolean => {
+export const deleteCoupon = async (idOrCode: string): Promise<boolean> => {
   const clean = idOrCode.trim();
   const index = currentCoupons.findIndex(
     (coup) => coup.id === clean || coup.code.toUpperCase() === clean.toUpperCase()
   );
   if (index === -1) return false;
   const [removed] = currentCoupons.splice(index, 1);
-  persistCouponsToDisk(currentCoupons);
+  await persistCouponsState();
   if (removed) {
     syncCouponToSupabase(removed, 'delete');
     try {
@@ -190,12 +271,13 @@ export const deleteCoupon = (idOrCode: string): boolean => {
       syncPromoCodeStatus(removed.code, false, true);
     } catch (e) {}
   }
+  lastCouponSyncTime = 0;
   return true;
 };
 
-export const clearAllCoupons = (): void => {
+export const clearAllCoupons = async (): Promise<void> => {
   currentCoupons.length = 0;
-  persistCouponsToDisk(currentCoupons);
+  await persistCouponsState();
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
     if (supabase) {
@@ -204,23 +286,26 @@ export const clearAllCoupons = (): void => {
         .catch(() => {});
     }
   }
+  lastCouponSyncTime = 0;
 };
 
-export const toggleAllCoupons = (isActive: boolean): Coupon[] => {
+export const toggleAllCoupons = async (isActive: boolean): Promise<Coupon[]> => {
   currentCoupons.forEach((c) => {
     c.isActive = isActive;
     syncCouponToSupabase(c, 'upsert');
   });
-  persistCouponsToDisk(currentCoupons);
+  await persistCouponsState();
+  lastCouponSyncTime = 0;
   return currentCoupons;
 };
 
-export const resetDefaultCoupons = (): Coupon[] => {
+export const resetDefaultCoupons = async (): Promise<Coupon[]> => {
   currentCoupons.length = 0;
   defaultCoupons.forEach((c) => {
     currentCoupons.push({ ...c, createdAt: new Date().toISOString() });
     syncCouponToSupabase(c, 'upsert');
   });
-  persistCouponsToDisk(currentCoupons);
+  await persistCouponsState();
+  lastCouponSyncTime = 0;
   return currentCoupons;
 };
