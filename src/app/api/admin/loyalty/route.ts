@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  fetchLoyaltyFromDb,
+  persistLoyaltyToDb,
   getLoyaltyConfig,
   updateLoyaltyConfig,
   getAllLoyaltyAccounts,
@@ -27,6 +29,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    await fetchLoyaltyFromDb();
     const config = getLoyaltyConfig();
     const accounts = getAllLoyaltyAccounts();
     return NextResponse.json({ success: true, config, accounts }, { headers: NO_CACHE_HEADERS });
@@ -42,8 +45,10 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
+    await fetchLoyaltyFromDb();
     const body = await req.json();
     const updated = updateLoyaltyConfig(body);
+    await persistLoyaltyToDb();
     return NextResponse.json({ success: true, config: updated }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: NO_CACHE_HEADERS });
@@ -57,6 +62,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await fetchLoyaltyFromDb();
     const body = await req.json();
     const action = body.action;
 
@@ -67,6 +73,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: false, error: 'accountId and adjustment are required' }, { status: 400 });
         }
         const res = adjustCustomerStamps(accountId, Number(adjustment), notes);
+        await persistLoyaltyToDb();
         return NextResponse.json(res, { headers: NO_CACHE_HEADERS });
       }
 
@@ -76,6 +83,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: false, error: 'accountId and discountAmount are required' }, { status: 400 });
         }
         const res = grantCustomerVoucher(accountId, Number(discountAmount), customCode, expiryDays ? Number(expiryDays) : 90, notes);
+        await persistLoyaltyToDb();
         return NextResponse.json(res, { headers: NO_CACHE_HEADERS });
       }
 
@@ -85,6 +93,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: false, error: 'accountId and tier are required' }, { status: 400 });
         }
         const res = updateCustomerTier(accountId, tier, notes);
+        await persistLoyaltyToDb();
         return NextResponse.json(res, { headers: NO_CACHE_HEADERS });
       }
 
@@ -101,6 +110,7 @@ export async function POST(req: NextRequest) {
           tier,
           welcomeVoucherAmount: welcomeVoucherAmount ? Number(welcomeVoucherAmount) : 100,
         });
+        await persistLoyaltyToDb();
         return NextResponse.json(res, { headers: NO_CACHE_HEADERS });
       }
 
@@ -110,6 +120,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: false, error: 'accountId is required' }, { status: 400 });
         }
         const res = resetCustomerStamps(accountId, notes);
+        await persistLoyaltyToDb();
         return NextResponse.json(res, { headers: NO_CACHE_HEADERS });
       }
 
@@ -142,7 +153,9 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'id parameter is required' }, { status: 400 });
     }
 
+    await fetchLoyaltyFromDb();
     const deleted = deleteLoyaltyAccount(id);
+    await persistLoyaltyToDb();
     return NextResponse.json({ success: deleted, id }, { headers: NO_CACHE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: NO_CACHE_HEADERS });

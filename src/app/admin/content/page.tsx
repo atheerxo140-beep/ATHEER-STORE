@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { HomepageContent, ShowcaseCategoryItem } from '@/types';
 import { defaultHomepageContent } from '@/data/defaultHomepageContent';
 import { adminFetch } from '@/lib/adminAuthClient';
+import { notifyHomepageContentUpdated } from '@/hooks/useHomepageContent';
 import { ARABIC_FONTS, ENGLISH_FONTS, FontOption } from '@/lib/fontConstants';
 import {
   Image as ImageIcon,
@@ -42,6 +44,7 @@ import {
 } from 'lucide-react';
 
 export default function AdminContentPage() {
+  const router = useRouter();
   const { language, isRtl } = useLanguage();
   const isAr = language === 'ar';
 
@@ -325,6 +328,8 @@ export default function AdminContentPage() {
       const data = await res.json();
       if (data.success) {
         setContent(data.content);
+        notifyHomepageContentUpdated(data.content);
+        router.refresh();
         setFeedback({
           type: 'success',
           message: isAr

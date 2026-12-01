@@ -317,7 +317,7 @@ export async function updateThemeConfigAsync(updates: Partial<ThemeConfig>): Pro
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
-        await supabase
+        const { error } = await supabase
           .from('store_settings')
           .upsert({
             id: 'theme_row',
@@ -326,8 +326,12 @@ export async function updateThemeConfigAsync(updates: Partial<ThemeConfig>): Pro
             cairo_showrooms_ar: JSON.stringify(updated),
             updated_at: new Date().toISOString(),
           });
-      } catch (err) {
+        if (error) {
+          throw new Error(`Supabase theme save failed: ${error.message}`);
+        }
+      } catch (err: any) {
         console.error('[ThemeService] Failed to persist theme to Supabase', err);
+        throw err;
       }
     }
   }

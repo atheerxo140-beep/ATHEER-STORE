@@ -183,11 +183,12 @@ export const updateStoreSettings = async (
           });
 
         if (error) {
-          console.warn('[storeSettingsStore] Supabase sync warning:', error.message);
+          throw new Error(`Supabase settings save failed: ${error.message}`);
         }
       }
     } catch (sbErr: any) {
-      console.warn('[storeSettingsStore] Supabase sync exception:', sbErr?.message);
+      console.error('[storeSettingsStore] Supabase sync exception:', sbErr?.message);
+      throw sbErr;
     }
   }
 

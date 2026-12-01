@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 export interface InventoryLog {
   id: string;
@@ -49,9 +50,25 @@ export const inventoryLogsStore: InventoryLog[] =
   globalForLogs.inventoryLogsStore || loadLogsFromDisk();
 globalForLogs.inventoryLogsStore = inventoryLogsStore;
 
+export async function fetchInventoryLogsFromDb(limit = 50): Promise<InventoryLog[]> {
+  const cloud = await readStoreSettingsJson<InventoryLog[]>('inventory_logs_row');
+  if (Array.isArray(cloud)) {
+    inventoryLogsStore.length = 0;
+    inventoryLogsStore.push(...cloud);
+    persistLogsToDisk(inventoryLogsStore);
+  }
+  return inventoryLogsStore.slice(0, limit);
+}
+
 export const addInventoryLog = (log: InventoryLog): InventoryLog => {
   inventoryLogsStore.unshift(log);
+  if (inventoryLogsStore.length > 200) {
+    inventoryLogsStore.length = 200;
+  }
   persistLogsToDisk(inventoryLogsStore);
+  writeStoreSettingsJson('inventory_logs_row', 'INVENTORY_LOGS', 'سجل حركات المخزون', inventoryLogsStore).catch((e) =>
+    console.warn('[InventoryLogsStore] Cloud sync warning:', e)
+  );
   return log;
 };
 

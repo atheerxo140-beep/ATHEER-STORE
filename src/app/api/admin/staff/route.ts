@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  getAllStaff,
-  addStaffMember,
-  updateStaffMember,
-  deleteStaffMember,
+  getAllStaffAsync,
+  addStaffMemberAsync,
+  updateStaffMemberAsync,
+  deleteStaffMemberAsync,
   isOwner,
 } from '@/lib/staffService';
 import { verifyAdminRequest } from '@/lib/adminAuth';
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const staff = getAllStaff();
+    const staff = await getAllStaffAsync();
     return NextResponse.json({ success: true, staff });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const created = addStaffMember(body);
+    const created = await addStaffMemberAsync(body);
     return NextResponse.json({ success: true, staff: created });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
@@ -62,7 +62,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const { id, ...updates } = await req.json();
-    const updated = updateStaffMember(id, updates);
+    const updated = await updateStaffMemberAsync(id, updates);
     return NextResponse.json({ success: !!updated, staff: updated });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });
@@ -87,7 +87,7 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ success: false, error: 'ID required' }, { status: 400 });
 
-    const deleted = deleteStaffMember(id);
+    const deleted = await deleteStaffMemberAsync(id);
     return NextResponse.json({ success: deleted });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 400 });

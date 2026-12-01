@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  getPaymentMethods,
+  fetchPaymentMethodsFromDb,
   addPaymentMethod,
   updatePaymentMethod,
   deletePaymentMethod,
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const methods = getPaymentMethods();
+  const methods = await fetchPaymentMethodsFromDb();
   return NextResponse.json({
     success: true,
     methods,
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const created = addPaymentMethod({
+    const created = await addPaymentMethod({
       nameEn,
       nameAr,
       type: type || 'custom',
@@ -77,14 +77,14 @@ export async function PUT(req: NextRequest) {
     }
 
     if (action === 'toggle') {
-      const toggled = togglePaymentMethodActive(id);
+      const toggled = await togglePaymentMethodActive(id);
       if (!toggled) {
         return NextResponse.json({ success: false, error: 'Payment method not found.' }, { status: 404 });
       }
       return NextResponse.json({ success: true, method: toggled });
     }
 
-    const updated = updatePaymentMethod(id, updates);
+    const updated = await updatePaymentMethod(id, updates);
     if (!updated) {
       return NextResponse.json({ success: false, error: 'Payment method not found.' }, { status: 404 });
     }
@@ -119,7 +119,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const deleted = deletePaymentMethod(id);
+    const deleted = await deletePaymentMethod(id);
     if (!deleted) {
       return NextResponse.json({ success: false, error: 'Payment method not found.' }, { status: 404 });
     }

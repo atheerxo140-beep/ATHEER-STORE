@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { getLoyaltyAccount, getLoyaltyConfig, validateLoyaltyVoucher } from '@/lib/loyaltyService';
+import { fetchLoyaltyFromDb, persistLoyaltyToDb, getLoyaltyAccount, getLoyaltyConfig, validateLoyaltyVoucher } from '@/lib/loyaltyService';
 import { getStoreFilePath } from '@/lib/storePath';
 import { normalizeEgyptianPhone, arePhonesEqual } from '@/lib/phoneUtils';
 
@@ -40,8 +40,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Email, phone, or customer ID required' }, { status: 400 });
     }
 
+    await fetchLoyaltyFromDb();
     const config = getLoyaltyConfig();
     const account = getLoyaltyAccount(email, undefined, phoneParam || undefined);
+    await persistLoyaltyToDb();
 
     return NextResponse.json({
       success: true,
@@ -55,6 +57,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    await fetchLoyaltyFromDb();
     const { voucherCode } = await req.json();
     const result = validateLoyaltyVoucher(voucherCode);
     return NextResponse.json({ success: result.valid, ...result });

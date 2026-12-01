@@ -119,7 +119,7 @@ export const updateHomepageContent = async (
     if (supabase) {
       try {
         const jsonStr = JSON.stringify(updated);
-        await supabase
+        const { error } = await supabase
           .from('store_settings')
           .upsert({
             id: 'homepage_content_row',
@@ -134,8 +134,12 @@ export const updateHomepageContent = async (
             cairo_showrooms_ar: jsonStr,
             updated_at: new Date().toISOString(),
           });
-      } catch (err) {
-        console.warn('[HomepageContentStore] Cloud persistence fallback:', err);
+        if (error) {
+          throw new Error(`Supabase homepage content save failed: ${error.message}`);
+        }
+      } catch (err: any) {
+        console.error('[HomepageContentStore] Cloud persistence failed:', err);
+        throw err;
       }
     }
   }

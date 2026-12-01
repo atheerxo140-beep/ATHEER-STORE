@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAllSubscribers } from '@/lib/subscriberService';
+import { getAllSubscribersAsync } from '@/lib/subscriberService';
 import { verifyAdminRequest } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const subscribers = getAllSubscribers();
+    const subscribers = await getAllSubscribersAsync();
     return NextResponse.json({ success: true, subscribers });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

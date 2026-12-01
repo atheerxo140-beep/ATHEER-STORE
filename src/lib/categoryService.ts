@@ -4,6 +4,7 @@ import { CategoryItem } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { cleanMojibake } from '@/lib/encodingUtils';
+import { getHomepageContent, updateHomepageContent } from '@/data/homepageContentStore';
 
 const getStorePath = () => getStoreFilePath('categories_store.json');
 
@@ -123,13 +124,37 @@ export async function saveCategory(
           updated_at: new Date().toISOString(),
         });
         if (error) {
-          console.error('[CategoryService] Supabase store_settings category upsert error:', error);
+          throw new Error(`Supabase categories save failed: ${error.message}`);
         }
       }
-    } catch (sbErr) {
+    } catch (sbErr: any) {
       console.error('[CategoryService] Failed to sync category to Supabase:', sbErr);
+      throw sbErr;
     }
   }
+
+  // Also synchronize matching homepage showcase category image so uploads reflect on storefront
+  try {
+    const hc = await getHomepageContent();
+    if (Array.isArray(hc.categories)) {
+      let modified = false;
+      const synced = hc.categories.map((c) => {
+        if (c.id === toSave.slug) {
+          modified = true;
+          return {
+            ...c,
+            image: toSave.image,
+            titleAr: toSave.nameAr || c.titleAr,
+            titleEn: toSave.nameEn || c.titleEn,
+          };
+        }
+        return c;
+      });
+      if (modified) {
+        await updateHomepageContent({ categories: synced });
+      }
+    }
+  } catch (e) {}
 
   return toSave;
 }

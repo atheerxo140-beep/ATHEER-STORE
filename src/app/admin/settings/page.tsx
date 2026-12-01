@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { StoreSettings, PaymentMethodConfig } from '@/types';
 import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
+import { notifyStoreSettingsUpdated } from '@/hooks/useStoreSettings';
 import { adminFetch } from '@/lib/adminAuthClient';
 import {
   Settings,
@@ -42,6 +44,7 @@ import { PermanentQrCard } from '@/components/PermanentQrCard';
 import { applyThemeToDom } from '@/lib/themeClient';
 
 export default function AdminSettingsPage() {
+  const router = useRouter();
   const { language, isRtl } = useLanguage();
   const { initialSettings } = useStoreBootstrap();
   const isAr = language === 'ar';
@@ -374,11 +377,15 @@ export default function AdminSettingsPage() {
 
       const data = await res.json();
       if (data.success) {
+        if (data.settings) {
+          setSettings(data.settings);
+          notifyStoreSettingsUpdated(data.settings);
+        }
+        router.refresh();
         setFeedbackMsg({
           type: 'success',
           text: isAr ? 'تم حفظ إعدادات المتجر بنجاح.' : 'Store settings updated successfully.',
         });
-        fetchSettings();
         setTimeout(() => setFeedbackMsg(null), 3000);
       } else {
         setFeedbackMsg({ type: 'error', text: data.error || 'Failed to save settings' });

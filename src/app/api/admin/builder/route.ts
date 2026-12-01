@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getSectionsOrderAsync,
-  getBuilderDraft,
-  saveBuilderDraft,
-  getBuilderVersions,
-  publishBuilderContent,
-  rollbackBuilderVersion,
+  getBuilderDraftAsync,
+  saveBuilderDraftAsync,
+  getBuilderVersionsAsync,
+  publishBuilderContentAsync,
+  rollbackBuilderVersionAsync,
 } from '@/lib/builderService';
 import { getThemeConfigAsync } from '@/lib/themeService';
 import { verifyAdminRequest } from '@/lib/adminAuth';
@@ -18,9 +18,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const [sections, theme] = await Promise.all([getSectionsOrderAsync(), getThemeConfigAsync()]);
-  const draft = getBuilderDraft();
-  const versions = getBuilderVersions();
+  const [sections, draft, versions, theme] = await Promise.all([
+    getSectionsOrderAsync(),
+    getBuilderDraftAsync(),
+    getBuilderVersionsAsync(),
+    getThemeConfigAsync(),
+  ]);
 
   return NextResponse.json({
     success: true,
@@ -42,12 +45,12 @@ export async function POST(req: NextRequest) {
     const action = body.action; // 'save_draft' | 'publish' | 'rollback'
 
     if (action === 'save_draft') {
-      const ok = saveBuilderDraft(body.draftData, auth.user?.email || 'admin@atheer.store');
+      const ok = await saveBuilderDraftAsync(body.draftData, auth.user?.email || 'admin@atheer.store');
       return NextResponse.json({ success: ok });
     }
 
     if (action === 'publish') {
-      const ok = publishBuilderContent(
+      const ok = await publishBuilderContentAsync(
         {
           homepageContent: body.homepageContent,
           themeConfig: body.themeConfig,
@@ -63,7 +66,7 @@ export async function POST(req: NextRequest) {
       if (!body.versionId) {
         return NextResponse.json({ success: false, error: 'Version ID required' }, { status: 400 });
       }
-      const ok = rollbackBuilderVersion(body.versionId, auth.user?.email || 'admin@atheer.store');
+      const ok = await rollbackBuilderVersionAsync(body.versionId, auth.user?.email || 'admin@atheer.store');
       return NextResponse.json({ success: ok });
     }
 

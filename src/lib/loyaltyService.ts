@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
 import { normalizeEgyptianPhone, arePhonesEqual } from '@/lib/phoneUtils';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 export interface LoyaltyConfig {
   programName: string;
@@ -70,26 +71,49 @@ const DEFAULT_LOYALTY: LoyaltyStore = {
   accounts: [],
 };
 
+const globalForLoyalty = global as unknown as { loyaltyStoreCache?: LoyaltyStore };
+
 function readStore(): LoyaltyStore {
+  if (globalForLoyalty.loyaltyStoreCache) {
+    return globalForLoyalty.loyaltyStoreCache;
+  }
   try {
     const storePath = getLoyaltyStorePath();
     if (fs.existsSync(storePath)) {
       const data = fs.readFileSync(storePath, 'utf8');
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      globalForLoyalty.loyaltyStoreCache = parsed;
+      return parsed;
     }
   } catch (e) {
     console.error('[loyaltyService] Error reading loyalty store:', e);
   }
-  return DEFAULT_LOYALTY;
+  globalForLoyalty.loyaltyStoreCache = JSON.parse(JSON.stringify(DEFAULT_LOYALTY));
+  return globalForLoyalty.loyaltyStoreCache!;
 }
 
 function writeStore(store: LoyaltyStore) {
+  globalForLoyalty.loyaltyStoreCache = store;
   try {
     const storePath = getLoyaltyStorePath();
     fs.writeFileSync(storePath, JSON.stringify(store, null, 2), 'utf8');
   } catch (e) {
-    console.error('[loyaltyService] Error writing loyalty store:', e);
+    console.warn('[loyaltyService] Local loyalty write notice:', e);
   }
+}
+
+export async function fetchLoyaltyFromDb(): Promise<LoyaltyStore> {
+  const cloud = await readStoreSettingsJson<LoyaltyStore>('loyalty_row');
+  if (cloud && cloud.config && Array.isArray(cloud.accounts)) {
+    writeStore(cloud);
+    return cloud;
+  }
+  return readStore();
+}
+
+export async function persistLoyaltyToDb(): Promise<void> {
+  const store = readStore();
+  await writeStoreSettingsJson('loyalty_row', 'LOYALTY_PROGRAM', 'برنامج الولاء والأختام', store);
 }
 
 export function getLoyaltyConfig(): LoyaltyConfig {

@@ -55,15 +55,25 @@ export async function adminFetch(
   init?: RequestInit,
   options: { redirectOnUnauthorized?: boolean } = { redirectOnUnauthorized: true }
 ): Promise<Response> {
-  let token = await ensureValidAdminSession();
+  const token = await ensureValidAdminSession();
 
   const headers = new Headers(init?.headers || {});
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
+  headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  headers.set('Pragma', 'no-cache');
 
-  let res = await fetch(input, {
+  const method = (init?.method || 'GET').toUpperCase();
+  let targetInput = input;
+  if (method === 'GET' && typeof input === 'string' && !input.includes('_t=')) {
+    const sep = input.includes('?') ? '&' : '?';
+    targetInput = `${input}${sep}_t=${Date.now()}`;
+  }
+
+  const res = await fetch(targetInput, {
     ...init,
+    cache: 'no-store',
     headers,
   });
 

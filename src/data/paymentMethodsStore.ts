@@ -2,6 +2,7 @@ import { PaymentMethodConfig } from '@/types';
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 export const defaultPaymentMethods: PaymentMethodConfig[] = [
   {
@@ -110,6 +111,22 @@ export const currentPaymentMethods: PaymentMethodConfig[] =
   globalForPayment.currentPaymentMethods || loadPersistedMethods();
 globalForPayment.currentPaymentMethods = currentPaymentMethods;
 
+async function syncPaymentMethodsToCloud(methods: PaymentMethodConfig[]) {
+  persistMethods(methods);
+  await writeStoreSettingsJson('payment_methods_row', 'PAYMENT_METHODS', 'طرق الدفع المتاحة', methods);
+}
+
+export async function fetchPaymentMethodsFromDb(): Promise<PaymentMethodConfig[]> {
+  const cloud = await readStoreSettingsJson<PaymentMethodConfig[]>('payment_methods_row');
+  if (Array.isArray(cloud)) {
+    currentPaymentMethods.length = 0;
+    currentPaymentMethods.push(...cloud);
+    persistMethods(currentPaymentMethods);
+    return currentPaymentMethods;
+  }
+  return currentPaymentMethods;
+}
+
 export const getPaymentMethods = (): PaymentMethodConfig[] => {
   return currentPaymentMethods;
 };
@@ -122,21 +139,23 @@ export const getPaymentMethodById = (id: string): PaymentMethodConfig | undefine
   return currentPaymentMethods.find((m) => m.id === id);
 };
 
-export const addPaymentMethod = (input: Omit<PaymentMethodConfig, 'id'>): PaymentMethodConfig => {
+export const addPaymentMethod = async (input: Omit<PaymentMethodConfig, 'id'>): Promise<PaymentMethodConfig> => {
+  await fetchPaymentMethodsFromDb();
   const id = `pm_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const newMethod: PaymentMethodConfig = {
     ...input,
     id,
   };
   currentPaymentMethods.push(newMethod);
-  persistMethods(currentPaymentMethods);
+  await syncPaymentMethodsToCloud(currentPaymentMethods);
   return newMethod;
 };
 
-export const updatePaymentMethod = (
+export const updatePaymentMethod = async (
   id: string,
   updates: Partial<PaymentMethodConfig>
-): PaymentMethodConfig | null => {
+): Promise<PaymentMethodConfig | null> => {
+  await fetchPaymentMethodsFromDb();
   const index = currentPaymentMethods.findIndex((m) => m.id === id);
   if (index === -1) return null;
 
@@ -152,11 +171,12 @@ export const updatePaymentMethod = (
     ...updates,
   };
 
-  persistMethods(currentPaymentMethods);
+  await syncPaymentMethodsToCloud(currentPaymentMethods);
   return currentPaymentMethods[index];
 };
 
-export const deletePaymentMethod = (id: string): boolean => {
+export const deletePaymentMethod = async (id: string): Promise<boolean> => {
+  await fetchPaymentMethodsFromDb();
   // Prevent deleting COD as it is the core fallback
   if (id === 'cod') {
     return false;
@@ -165,11 +185,12 @@ export const deletePaymentMethod = (id: string): boolean => {
   if (index === -1) return false;
 
   currentPaymentMethods.splice(index, 1);
-  persistMethods(currentPaymentMethods);
+  await syncPaymentMethodsToCloud(currentPaymentMethods);
   return true;
 };
 
-export const togglePaymentMethodActive = (id: string): PaymentMethodConfig | null => {
+export const togglePaymentMethodActive = async (id: string): Promise<PaymentMethodConfig | null> => {
+  await fetchPaymentMethodsFromDb();
   const method = currentPaymentMethods.find((m) => m.id === id);
   if (!method) return null;
 
@@ -180,6 +201,6 @@ export const togglePaymentMethodActive = (id: string): PaymentMethodConfig | nul
   }
 
   method.isActive = !method.isActive;
-  persistMethods(currentPaymentMethods);
+  await syncPaymentMethodsToCloud(currentPaymentMethods);
   return method;
 };

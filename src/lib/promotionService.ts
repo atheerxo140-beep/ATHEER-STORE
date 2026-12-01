@@ -69,13 +69,17 @@ async function persistPromotionsState(): Promise<void> {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
-        await supabase.from('store_settings').upsert({
+        const { error } = await supabase.from('store_settings').upsert({
           id: 'promotions_row',
           cairo_showrooms_ar: JSON.stringify(currentPromotions),
           updated_at: new Date().toISOString(),
         });
-      } catch (err) {
-        console.warn('[promotionService] Supabase store_settings upsert error:', err);
+        if (error) {
+          throw new Error(`Supabase promotions save failed: ${error.message}`);
+        }
+      } catch (err: any) {
+        console.error('[promotionService] Supabase store_settings upsert error:', err);
+        throw err;
       }
     }
   }

@@ -99,8 +99,8 @@
   "heroTitleAr": "معيار جديد لأزياء الستريتوير الشبابية",
   "heroSubtitleEn": "\n",
   "heroSubtitleAr": "",
-  "heroBgImage": "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?q=80&w=2200&auto=format&fit=crop",
-  "heroMediaType": "video",
+  "heroBgImage": "https://zdkpxfxvazwwzemimykc.supabase.co/storage/v1/object/public/store-media/hero/1796135435475_Gemini_Generated_Image_tj7y3wt.jpg",
+  "heroMediaType": "image",
   "heroBgVideo": "",
   "heroCtaPrimaryEn": "Shop The Hoodies Drop",
   "heroCtaPrimaryAr": "تسوق تشكيلة الهوديز",
@@ -221,7 +221,7 @@
   "feature4TitleAr": "خدمة عملاء مباشرة وكونسيرج",
   "feature4DescEn": "Live styling advice, immediate sizing inquiries, and order tracking via WhatsApp concierge.",
   "feature4DescAr": "استشارات مقاسات وتنسيق ألوان ومتابعة مباشرة لطلبك لحظة بلحظة عبر الواتساب.",
-  "updatedAt": "2026-12-01T13:29:20.756Z",
+  "updatedAt": "2026-12-01T14:30:42.004Z",
   "sectionsOrder": [
     {
       "id": "hero",

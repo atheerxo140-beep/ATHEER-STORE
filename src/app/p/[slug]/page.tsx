@@ -6,7 +6,7 @@ import { Footer } from '@/components/Footer';
 import { CartDrawer } from '@/components/CartDrawer';
 import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { BackButton } from '@/components/BackButton';
-import { getPageBySlug, getAllPages } from '@/lib/pageService';
+import { getPageBySlugAsync } from '@/lib/pageService';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ShieldCheck, Clock, MapPin } from 'lucide-react';
 
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = getPageBySlug(params.slug);
+  const page = await getPageBySlugAsync(params.slug);
   if (!page) {
     return { title: 'Page Not Found | ATHEER' };
   }
@@ -28,8 +28,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function CustomDynamicPage({ params }: Props) {
-  const page = getPageBySlug(params.slug);
+export default async function CustomDynamicPage({ params }: Props) {
+  const page = await getPageBySlugAsync(params.slug);
 
   if (!page) {
     notFound();

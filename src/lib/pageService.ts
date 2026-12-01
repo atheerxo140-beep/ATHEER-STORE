@@ -1,21 +1,49 @@
 import fs from 'fs';
-import path from 'path';
 import { CustomPage } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 const getStorePath = () => getStoreFilePath('pages_store.json');
 
-export function getAllPages(): CustomPage[] {
+function readLocalPages(): CustomPage[] {
   try {
     const filePath = getStorePath();
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf8');
-      return JSON.parse(data);
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch (e) {
-    console.error('[PageService] Failed to read pages', e);
+    console.error('[PageService] Failed to read local pages', e);
   }
   return [];
+}
+
+function writeLocalPages(pages: CustomPage[]) {
+  try {
+    fs.writeFileSync(getStorePath(), JSON.stringify(pages, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[PageService] Notice: local write skipped on serverless');
+  }
+}
+
+export async function getAllPagesAsync(): Promise<CustomPage[]> {
+  const cloud = await readStoreSettingsJson<CustomPage[]>('pages_row');
+  if (Array.isArray(cloud)) {
+    writeLocalPages(cloud);
+    return cloud;
+  }
+  return readLocalPages();
+}
+
+export function getAllPages(): CustomPage[] {
+  return readLocalPages();
+}
+
+export async function getPageBySlugAsync(slug: string): Promise<CustomPage | null> {
+  const pages = await getAllPagesAsync();
+  const clean = slug.toLowerCase().trim();
+  return pages.find((p) => p.slug.toLowerCase().trim() === clean && p.isPublished) || null;
 }
 
 export function getPageBySlug(slug: string): CustomPage | null {
@@ -24,10 +52,11 @@ export function getPageBySlug(slug: string): CustomPage | null {
   return pages.find((p) => p.slug.toLowerCase().trim() === clean && p.isPublished) || null;
 }
 
-export function savePage(pageData: Partial<CustomPage> & { titleEn: string; titleAr: string; slug: string }): CustomPage {
-  const pages = getAllPages();
+export async function savePageAsync(
+  pageData: Partial<CustomPage> & { titleEn: string; titleAr: string; slug: string }
+): Promise<CustomPage> {
+  const pages = await getAllPagesAsync();
   const slug = pageData.slug.toLowerCase().trim().replace(/[^a-z0-9\-]/g, '-');
-
   const existingIdx = pages.findIndex((p) => p.slug === slug || (pageData.id && p.id === pageData.id));
 
   const pageToSave: CustomPage = {
@@ -53,25 +82,17 @@ export function savePage(pageData: Partial<CustomPage> & { titleEn: string; titl
     pages.push(pageToSave);
   }
 
-  try {
-    fs.writeFileSync(getStorePath(), JSON.stringify(pages, null, 2), 'utf8');
-  } catch (e) {
-    console.error('[PageService] Failed to write pages store', e);
-  }
-
+  writeLocalPages(pages);
+  await writeStoreSettingsJson('pages_row', 'CMS_PAGES', 'إدارة الصفحات المخصصة', pages);
   return pageToSave;
 }
 
-export function deletePage(id: string): boolean {
-  const pages = getAllPages();
+export async function deletePageAsync(id: string): Promise<boolean> {
+  const pages = await getAllPagesAsync();
   const filtered = pages.filter((p) => p.id !== id);
   if (filtered.length === pages.length) return false;
 
-  try {
-    fs.writeFileSync(getStorePath(), JSON.stringify(filtered, null, 2), 'utf8');
-    return true;
-  } catch (e) {
-    console.error('[PageService] Failed to delete page', e);
-    return false;
-  }
+  writeLocalPages(filtered);
+  await writeStoreSettingsJson('pages_row', 'CMS_PAGES', 'إدارة الصفحات المخصصة', filtered);
+  return true;
 }

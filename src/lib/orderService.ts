@@ -222,7 +222,8 @@ export const createOrder = async (input: CreateOrderInput): Promise<OrderCreatio
 
     // A. Check if it is a Loyalty Reward Voucher
     try {
-      const { validateLoyaltyVoucher } = await import('@/lib/loyaltyService');
+      const { fetchLoyaltyFromDb, validateLoyaltyVoucher } = await import('@/lib/loyaltyService');
+      await fetchLoyaltyFromDb();
       const loyaltyRes = validateLoyaltyVoucher(rawCode);
       if (loyaltyRes.valid && loyaltyRes.discountAmount) {
         discountAmount = Math.min(loyaltyRes.discountAmount, calculatedSubtotal);

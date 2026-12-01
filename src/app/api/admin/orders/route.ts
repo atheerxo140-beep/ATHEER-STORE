@@ -151,7 +151,61 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Order ID or reference is required' }, { status: 400 });
     }
 
-    const order = localOrdersStore.find((o) => o.id === id || o.orderReference === id);
+    let order = localOrdersStore.find((o) => o.id === id || o.orderReference === id);
+
+    // If not in local cache (e.g. cold Vercel serverless container), query Supabase directly
+    if (!order && isSupabaseConfigured()) {
+      const supabase = getSupabaseServer();
+      if (supabase) {
+        const { data: dbOrder } = await supabase
+          .from('orders')
+          .select('*, order_items(*)')
+          .or(`id.eq.${id},order_reference.eq.${id}`)
+          .maybeSingle();
+
+        if (dbOrder) {
+          order = {
+            id: dbOrder.id,
+            orderReference: dbOrder.order_reference,
+            customerId: dbOrder.customer_id,
+            customerName: dbOrder.customer_name,
+            customerPhone: dbOrder.customer_phone,
+            customerEmail: dbOrder.customer_email,
+            shippingCountry: dbOrder.shipping_country || 'Egypt',
+            governorate: dbOrder.governorate,
+            shippingCity: dbOrder.shipping_city,
+            shippingAddress: dbOrder.shipping_address,
+            shippingPostalCode: dbOrder.shipping_postal_code,
+            shippingZoneId: dbOrder.shipping_zone_id,
+            shippingZoneNameEn: dbOrder.shipping_zone_id,
+            shippingZoneNameAr: dbOrder.shipping_zone_id,
+            subtotal: Number(dbOrder.subtotal),
+            shippingFee: Number(dbOrder.shipping_fee),
+            totalAmount: Number(dbOrder.total_amount),
+            currency: dbOrder.currency || 'EGP',
+            paymentMethod: dbOrder.payment_method,
+            paymentStatus: dbOrder.payment_status,
+            orderStatus: dbOrder.order_status,
+            notes: dbOrder.notes,
+            createdAt: dbOrder.created_at,
+            backendStorage: 'supabase',
+            items: (dbOrder.order_items || []).map((item: any) => ({
+              productId: item.product_id,
+              productNameEn: item.product_name_en,
+              productNameAr: item.product_name_ar,
+              selectedSize: item.selected_size,
+              selectedColor: item.selected_color,
+              unitPrice: Number(item.unit_price),
+              quantity: item.quantity,
+              totalPrice: Number(item.total_price),
+              image: '',
+              gsm: 500,
+            })),
+          };
+        }
+      }
+    }
+
     if (!order) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
@@ -179,7 +233,8 @@ export async function PUT(req: NextRequest) {
           order.paymentStatus = 'paid_on_delivery';
         }
         try {
-          const { awardStampsForOrder } = await import('@/lib/loyaltyService');
+          const { fetchLoyaltyFromDb, persistLoyaltyToDb, awardStampsForOrder } = await import('@/lib/loyaltyService');
+          await fetchLoyaltyFromDb();
           const cleanEmail =
             order.customerEmail ||
             (order.customerPhone ? `${order.customerPhone}@customer.atheer.store` : 'customer@atheer.store');
@@ -190,6 +245,7 @@ export async function PUT(req: NextRequest) {
             order.totalAmount,
             order.customerPhone
           );
+          await persistLoyaltyToDb();
         } catch (loyaltyErr) {
           console.warn('[AdminOrders] Loyalty stamp award notice on delivery:', loyaltyErr);
         }
@@ -198,8 +254,10 @@ export async function PUT(req: NextRequest) {
           order.paymentStatus = 'cancelled';
         }
         try {
-          const { reverseStampsForOrder } = await import('@/lib/loyaltyService');
+          const { fetchLoyaltyFromDb, persistLoyaltyToDb, reverseStampsForOrder } = await import('@/lib/loyaltyService');
+          await fetchLoyaltyFromDb();
           reverseStampsForOrder(order.orderReference);
+          await persistLoyaltyToDb();
         } catch (loyaltyErr) {
           console.warn('[AdminOrders] Loyalty stamp reverse notice on cancellation:', loyaltyErr);
         }

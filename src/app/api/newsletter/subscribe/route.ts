@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { addSubscriber } from '@/lib/subscriberService';
+import { addSubscriberAsync } from '@/lib/subscriberService';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
     const { email, locale } = await req.json();
-    const result = addSubscriber(email, locale || 'ar');
+    const result = await addSubscriberAsync(email, locale || 'ar');
     return NextResponse.json({
       success: true,
       isNew: result.isNew,

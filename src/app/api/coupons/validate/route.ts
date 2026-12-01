@@ -17,7 +17,8 @@ export async function POST(req: NextRequest) {
 
     // 1. Check if Loyalty Reward Voucher (e.g. ATH-VIP-xxxx)
     try {
-      const { validateLoyaltyVoucher } = await import('@/lib/loyaltyService');
+      const { fetchLoyaltyFromDb, validateLoyaltyVoucher } = await import('@/lib/loyaltyService');
+      await fetchLoyaltyFromDb();
       const loyaltyRes = validateLoyaltyVoucher(cleanCode);
       if (loyaltyRes.valid && loyaltyRes.discountAmount) {
         const discountAmount = Math.min(loyaltyRes.discountAmount, subtotal);

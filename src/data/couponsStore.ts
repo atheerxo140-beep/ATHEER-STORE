@@ -96,13 +96,17 @@ async function persistCouponsState(): Promise<void> {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
-        await supabase.from('store_settings').upsert({
+        const { error } = await supabase.from('store_settings').upsert({
           id: 'coupons_row',
           cairo_showrooms_ar: JSON.stringify(currentCoupons),
           updated_at: new Date().toISOString(),
         });
-      } catch (err) {
-        console.warn('[CouponsStore] Error saving coupons to store_settings:', err);
+        if (error) {
+          throw new Error(`Supabase coupons save failed: ${error.message}`);
+        }
+      } catch (err: any) {
+        console.error('[CouponsStore] Error saving coupons to store_settings:', err);
+        throw err;
       }
     }
   }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAllProducts, getProductById, updateProduct } from '@/data/mockProducts';
-import { InventoryLog, getInventoryLogs, addInventoryLog } from '@/data/inventoryLogsStore';
+import { InventoryLog, fetchInventoryLogsFromDb, addInventoryLog } from '@/data/inventoryLogsStore';
 import { verifyAdminRequest } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const products = await getAllProducts();
+  const [products, logs] = await Promise.all([getAllProducts(), fetchInventoryLogsFromDb(50)]);
   const inventoryItems = products.map((p) => ({
     id: p.id,
     nameEn: p.nameEn,
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     items: inventoryItems,
-    logs: getInventoryLogs(50),
+    logs,
   });
 }
 

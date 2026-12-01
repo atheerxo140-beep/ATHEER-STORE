@@ -4,17 +4,23 @@ import { useState, useEffect } from 'react';
 import { StoreSettings } from '@/types';
 import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
 
-let cachedSettings: StoreSettings | null = null;
 const listeners = new Set<(s: StoreSettings) => void>();
 
+export function notifyStoreSettingsUpdated(newSettings: StoreSettings) {
+  listeners.forEach((l) => l(newSettings));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('atheer:settings-updated', { detail: newSettings }));
+  }
+}
+
 export function useStoreSettings() {
-  const { initialSettings, isHydratedFromServer } = useStoreBootstrap();
-  const [settings, setSettings] = useState<StoreSettings>(() => cachedSettings || initialSettings);
+  const { initialSettings } = useStoreBootstrap();
+  const [settings, setSettings] = useState<StoreSettings>(initialSettings);
   const [loading, setLoading] = useState(false);
 
-  if (!cachedSettings && isHydratedFromServer) {
-    cachedSettings = initialSettings;
-  }
+  useEffect(() => {
+    setSettings(initialSettings);
+  }, [initialSettings]);
 
   useEffect(() => {
     const listener = (newSettings: StoreSettings) => {
@@ -22,12 +28,18 @@ export function useStoreSettings() {
     };
     listeners.add(listener);
 
+    const handleCustomEvent = (e: Event) => {
+      const detail = (e as CustomEvent<StoreSettings>).detail;
+      if (detail) setSettings((prev) => ({ ...prev, ...detail }));
+    };
+    window.addEventListener('atheer:settings-updated', handleCustomEvent);
+
     fetch(`/api/settings?_t=${Date.now()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.settings) {
-          cachedSettings = { ...(cachedSettings || initialSettings), ...data.settings };
-          listeners.forEach((l) => l(cachedSettings!));
+          const merged = { ...initialSettings, ...data.settings };
+          listeners.forEach((l) => l(merged));
         }
       })
       .catch((err) => {
@@ -36,6 +48,7 @@ export function useStoreSettings() {
 
     return () => {
       listeners.delete(listener);
+      window.removeEventListener('atheer:settings-updated', handleCustomEvent);
     };
   }, [initialSettings]);
 

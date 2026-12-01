@@ -1,12 +1,12 @@
 import fs from 'fs';
-import path from 'path';
-import { BuilderSection, BuilderSnapshot } from '@/types';
-import { getThemeConfig, getThemeConfigAsync, updateThemeConfig, updateThemeConfigAsync } from '@/lib/themeService';
+import { BuilderSection } from '@/types';
+import { getThemeConfigAsync, updateThemeConfigAsync } from '@/lib/themeService';
 import { defaultHomepageContent } from '@/data/defaultHomepageContent';
 import { getHomepageContent, updateHomepageContent } from '@/data/homepageContentStore';
 import { logAuditEvent } from '@/lib/auditService';
 import { getStoreFilePath } from '@/lib/storePath';
 import { revalidatePath } from 'next/cache';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 const getVersionsPath = () => getStoreFilePath('builder_versions.json');
 const getDraftPath = () => getStoreFilePath('builder_draft.json');
@@ -51,6 +51,12 @@ export function getSectionsOrder(): BuilderSection[] {
   return defaultSectionsOrder;
 }
 
+export async function getBuilderDraftAsync(): Promise<any> {
+  const cloud = await readStoreSettingsJson<any>('builder_draft_row');
+  if (cloud) return cloud;
+  return getBuilderDraft();
+}
+
 export function getBuilderDraft(): any {
   try {
     const filePath = getDraftPath();
@@ -63,15 +69,25 @@ export function getBuilderDraft(): any {
   return null;
 }
 
-export function saveBuilderDraft(draftData: any, authorEmail: string): boolean {
+export async function saveBuilderDraftAsync(draftData: any, authorEmail: string): Promise<boolean> {
+  const payload = { ...draftData, savedAt: new Date().toISOString(), authorEmail };
   try {
-    fs.writeFileSync(getDraftPath(), JSON.stringify({ ...draftData, savedAt: new Date().toISOString(), authorEmail }, null, 2), 'utf8');
-    logAuditEvent(authorEmail, 'SAVE_DRAFT', 'Builder', 'Saved visual builder draft changes');
-    return true;
-  } catch (e) {
-    console.error('[BuilderService] Failed to save draft', e);
-    return false;
+    fs.writeFileSync(getDraftPath(), JSON.stringify(payload, null, 2), 'utf8');
+  } catch (e) {}
+  await writeStoreSettingsJson('builder_draft_row', 'BUILDER_DRAFT', 'مسودة المحرر المرئي', payload);
+  logAuditEvent(authorEmail, 'SAVE_DRAFT', 'Builder', 'Saved visual builder draft changes');
+  return true;
+}
+
+export async function getBuilderVersionsAsync(): Promise<any[]> {
+  const cloud = await readStoreSettingsJson<any[]>('builder_versions_row');
+  if (Array.isArray(cloud)) {
+    try {
+      fs.writeFileSync(getVersionsPath(), JSON.stringify(cloud, null, 2), 'utf8');
+    } catch (e) {}
+    return cloud;
   }
+  return getBuilderVersions();
 }
 
 export function getBuilderVersions(): any[] {
@@ -86,99 +102,85 @@ export function getBuilderVersions(): any[] {
   return [];
 }
 
-export function publishBuilderContent(payload: { homepageContent: any; themeConfig?: any; sectionsOrder?: BuilderSection[]; summary?: string }, authorEmail: string): boolean {
+export async function publishBuilderContentAsync(
+  payload: { homepageContent: any; themeConfig?: any; sectionsOrder?: BuilderSection[]; summary?: string },
+  authorEmail: string
+): Promise<boolean> {
+  const currentContent = await getHomepageContent();
+  const mergedContent = {
+    ...defaultHomepageContent,
+    ...currentContent,
+    ...payload.homepageContent,
+    sectionsOrder: payload.sectionsOrder || currentContent.sectionsOrder || defaultSectionsOrder,
+    updatedAt: new Date().toISOString(),
+  };
+
   try {
-    // 1. Update published homepage_content.json
-    let currentContent: any = defaultHomepageContent;
-    const contentPath = getContentPath();
-    if (fs.existsSync(contentPath)) {
-      currentContent = JSON.parse(fs.readFileSync(contentPath, 'utf8'));
-    }
+    fs.writeFileSync(getContentPath(), JSON.stringify(mergedContent, null, 2), 'utf8');
+  } catch (e) {}
 
-    const mergedContent = {
-      ...currentContent,
-      ...payload.homepageContent,
-      sectionsOrder: payload.sectionsOrder || currentContent.sectionsOrder || defaultSectionsOrder,
-      updatedAt: new Date().toISOString(),
-    };
+  await updateHomepageContent(mergedContent);
 
-    fs.writeFileSync(contentPath, JSON.stringify(mergedContent, null, 2), 'utf8');
-
-    // Also persist to Supabase homepage_content_row & theme_row
-    updateHomepageContent(mergedContent).catch((e) =>
-      console.warn('[BuilderService] Async Supabase homepage publish error:', e)
-    );
-
-    // 2. Update theme config if provided
-    if (payload.themeConfig) {
-      updateThemeConfigAsync(payload.themeConfig).catch((e) =>
-        console.warn('[BuilderService] Async Supabase theme publish error:', e)
-      );
-    }
-
-    // 3. Save snapshot version in versions store
-    const versions = getBuilderVersions();
-    const newVersionNumber = versions.length + 1;
-    const snapshot: any = {
-      id: `v-${Date.now()}`,
-      version: newVersionNumber,
-      timestamp: new Date().toISOString(),
-      authorEmail: authorEmail || 'owner@atheer.store',
-      summary: payload.summary || `Published version ${newVersionNumber}`,
-      homepageContent: mergedContent,
-      themeConfig: getThemeConfig(),
-      sectionsOrder: mergedContent.sectionsOrder,
-    };
-    versions.unshift(snapshot);
-    // Keep last 30 versions
-    fs.writeFileSync(getVersionsPath(), JSON.stringify(versions.slice(0, 30), null, 2), 'utf8');
-
-    // 4. Log audit event
-    logAuditEvent(authorEmail, 'PUBLISH_STOREFRONT', 'Builder', `Published website layout v${newVersionNumber}: ${snapshot.summary}`);
-
-    // Clean up draft file
-    const draftPath = getDraftPath();
-    if (fs.existsSync(draftPath)) {
-      try { fs.unlinkSync(draftPath); } catch (e) {}
-    }
-
-    // Instant Next.js Cache Invalidation
-    try {
-      revalidatePath('/', 'layout');
-    } catch (e) {}
-
-    return true;
-  } catch (e) {
-    console.error('[BuilderService] Failed to publish builder content', e);
-    return false;
+  if (payload.themeConfig) {
+    await updateThemeConfigAsync(payload.themeConfig);
   }
+
+  const versions = await getBuilderVersionsAsync();
+  const newVersionNumber = versions.length + 1;
+  const currentTheme = await getThemeConfigAsync();
+  const snapshot: any = {
+    id: `v-${Date.now()}`,
+    version: newVersionNumber,
+    timestamp: new Date().toISOString(),
+    authorEmail: authorEmail || 'owner@atheer.store',
+    summary: payload.summary || `Published version ${newVersionNumber}`,
+    homepageContent: mergedContent,
+    themeConfig: currentTheme,
+    sectionsOrder: mergedContent.sectionsOrder,
+  };
+  versions.unshift(snapshot);
+  const trimmedVersions = versions.slice(0, 30);
+
+  try {
+    fs.writeFileSync(getVersionsPath(), JSON.stringify(trimmedVersions, null, 2), 'utf8');
+  } catch (e) {}
+  await writeStoreSettingsJson('builder_versions_row', 'BUILDER_VERSIONS', 'سجل نسخ المحرر المرئي', trimmedVersions);
+
+  logAuditEvent(authorEmail, 'PUBLISH_STOREFRONT', 'Builder', `Published website layout v${newVersionNumber}: ${snapshot.summary}`);
+
+  try {
+    const draftPath = getDraftPath();
+    if (fs.existsSync(draftPath)) fs.unlinkSync(draftPath);
+  } catch (e) {}
+  await writeStoreSettingsJson('builder_draft_row', 'BUILDER_DRAFT', 'مسودة المحرر المرئي', null).catch(() => {});
+
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
+
+  return true;
 }
 
-export function rollbackBuilderVersion(versionId: string, authorEmail: string): boolean {
-  try {
-    const versions = getBuilderVersions();
-    const target = versions.find((v) => v.id === versionId);
-    if (!target) return false;
+export async function rollbackBuilderVersionAsync(versionId: string, authorEmail: string): Promise<boolean> {
+  const versions = await getBuilderVersionsAsync();
+  const target = versions.find((v) => v.id === versionId);
+  if (!target) return false;
 
-    // Restore content
-    if (target.homepageContent) {
-      fs.writeFileSync(getContentPath(), JSON.stringify(target.homepageContent, null, 2), 'utf8');
-    }
-    // Restore theme
-    if (target.themeConfig) {
-      updateThemeConfig(target.themeConfig);
-    }
-
-    logAuditEvent(authorEmail, 'ROLLBACK_VERSION', 'Builder', `Rolled back website to version ${target.version} (${target.timestamp})`);
-
-    // Instant Next.js Cache Invalidation
+  if (target.homepageContent) {
     try {
-      revalidatePath('/', 'layout');
+      fs.writeFileSync(getContentPath(), JSON.stringify(target.homepageContent, null, 2), 'utf8');
     } catch (e) {}
-
-    return true;
-  } catch (e) {
-    console.error('[BuilderService] Failed to rollback version', e);
-    return false;
+    await updateHomepageContent(target.homepageContent);
   }
+  if (target.themeConfig) {
+    await updateThemeConfigAsync(target.themeConfig);
+  }
+
+  logAuditEvent(authorEmail, 'ROLLBACK_VERSION', 'Builder', `Rolled back website to version ${target.version} (${target.timestamp})`);
+
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
+
+  return true;
 }

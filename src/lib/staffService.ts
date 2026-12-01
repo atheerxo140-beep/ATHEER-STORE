@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 export type StaffRole = 'owner' | 'admin' | 'order_manager' | 'inventory_manager' | 'marketing_manager';
 
@@ -43,7 +44,7 @@ const DEFAULT_STAFF: StaffMember[] = [
   },
 ];
 
-function readStaff(): StaffMember[] {
+function readStaffLocal(): StaffMember[] {
   try {
     const storePath = getStaffStorePath();
     if (fs.existsSync(storePath)) {
@@ -55,27 +56,36 @@ function readStaff(): StaffMember[] {
   return DEFAULT_STAFF;
 }
 
-function writeStaff(staff: StaffMember[]) {
+function writeStaffLocal(staff: StaffMember[]) {
   try {
     const storePath = getStaffStorePath();
     fs.writeFileSync(storePath, JSON.stringify(staff, null, 2), 'utf8');
   } catch (e) {
-    console.error('[staffService] Error writing staff:', e);
+    console.warn('[staffService] Local write notice:', e);
   }
 }
 
+export async function getAllStaffAsync(): Promise<StaffMember[]> {
+  const cloud = await readStoreSettingsJson<StaffMember[]>('staff_row');
+  if (Array.isArray(cloud)) {
+    writeStaffLocal(cloud);
+    return cloud;
+  }
+  return readStaffLocal();
+}
+
 export function getAllStaff(): StaffMember[] {
-  return readStaff();
+  return readStaffLocal();
 }
 
 export function getStaffByEmail(email: string): StaffMember | undefined {
   if (!email) return undefined;
   const clean = email.trim().toLowerCase();
-  return readStaff().find((s) => s.email.toLowerCase() === clean);
+  return readStaffLocal().find((s) => s.email.toLowerCase() === clean);
 }
 
-export function addStaffMember(member: Omit<StaffMember, 'id' | 'createdAt'>): StaffMember {
-  const staff = readStaff();
+export async function addStaffMemberAsync(member: Omit<StaffMember, 'id' | 'createdAt'>): Promise<StaffMember> {
+  const staff = await getAllStaffAsync();
   const existing = staff.find((s) => s.email.toLowerCase() === member.email.trim().toLowerCase());
   if (existing) {
     throw new Error('A staff member with this email already exists.');
@@ -89,16 +99,16 @@ export function addStaffMember(member: Omit<StaffMember, 'id' | 'createdAt'>): S
   };
 
   staff.push(newStaff);
-  writeStaff(staff);
+  writeStaffLocal(staff);
+  await writeStoreSettingsJson('staff_row', 'STAFF_LIST', 'إدارة طاقم العمل', staff);
   return newStaff;
 }
 
-export function updateStaffMember(id: string, updates: Partial<StaffMember>): StaffMember | null {
-  const staff = readStaff();
+export async function updateStaffMemberAsync(id: string, updates: Partial<StaffMember>): Promise<StaffMember | null> {
+  const staff = await getAllStaffAsync();
   const idx = staff.findIndex((s) => s.id === id);
   if (idx === -1) return null;
 
-  // Protect primary owners from deactivation or demotion
   if (
     (staff[idx].email === 'atheerxo140@gmail.com' || staff[idx].email === 'yassinanwar140@gmail.com') &&
     updates.role &&
@@ -113,12 +123,13 @@ export function updateStaffMember(id: string, updates: Partial<StaffMember>): St
     email: updates.email ? updates.email.trim().toLowerCase() : staff[idx].email,
   };
 
-  writeStaff(staff);
+  writeStaffLocal(staff);
+  await writeStoreSettingsJson('staff_row', 'STAFF_LIST', 'إدارة طاقم العمل', staff);
   return staff[idx];
 }
 
-export function deleteStaffMember(id: string): boolean {
-  const staff = readStaff();
+export async function deleteStaffMemberAsync(id: string): Promise<boolean> {
+  const staff = await getAllStaffAsync();
   const member = staff.find((s) => s.id === id);
   if (!member) return false;
 
@@ -127,7 +138,8 @@ export function deleteStaffMember(id: string): boolean {
   }
 
   const filtered = staff.filter((s) => s.id !== id);
-  writeStaff(filtered);
+  writeStaffLocal(filtered);
+  await writeStoreSettingsJson('staff_row', 'STAFF_LIST', 'إدارة طاقم العمل', filtered);
   return true;
 }
 

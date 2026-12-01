@@ -1,13 +1,13 @@
 import { MetadataRoute } from 'next';
 import { getAllProducts } from '@/data/mockProducts';
-import { getAllPages } from '@/lib/pageService';
+import { getAllPagesAsync } from '@/lib/pageService';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://atheer.store';
 
-  const products = await getAllProducts();
+  const [products, pages] = await Promise.all([getAllProducts(), getAllPagesAsync()]);
   const productUrls: MetadataRoute.Sitemap = products.map((p) => ({
     url: `${baseUrl}/products/${p.id}`,
     lastModified: new Date(),
@@ -15,7 +15,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const pages = getAllPages();
   const customPageUrls: MetadataRoute.Sitemap = pages.filter((p) => p.isPublished).map((p) => ({
     url: `${baseUrl}/p/${p.slug}`,
     lastModified: new Date(p.updatedAt || Date.now()),

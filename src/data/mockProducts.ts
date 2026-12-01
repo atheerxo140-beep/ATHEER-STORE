@@ -108,7 +108,7 @@ const fetchAllProductsLive = async (): Promise<Product[]> => {
               colors: colors.length > 0 ? colors : ['Onyx Black'],
               sizes: sizes.length > 0 ? sizes : ['S', 'M', 'L', 'XL'],
               isComingSoon: Boolean(p.is_coming_soon),
-              inventory: totalInventory > 0 ? totalInventory : 50,
+              inventory: variants.length > 0 ? totalInventory : 50,
             };
           });
 
@@ -171,7 +171,7 @@ export const getProductById = async (id: string): Promise<Product | undefined> =
             colors: colors.length > 0 ? colors : ['Onyx Black'],
             sizes: sizes.length > 0 ? sizes : ['S', 'M', 'L', 'XL'],
             isComingSoon: Boolean(p.is_coming_soon),
-            inventory: totalInventory > 0 ? totalInventory : 50,
+            inventory: variants.length > 0 ? totalInventory : 50,
           };
         }
       } catch (err) {
@@ -278,6 +278,54 @@ export const updateProduct = async (id: string, updates: Partial<Product>): Prom
         const { error } = await supabase.from('products').update(dbUpdates).eq('id', id);
         if (error) {
           throw new Error(`Supabase product update failed: ${error.message}`);
+        }
+      }
+
+      // Sync product_variants if sizes, colors, or inventory were modified
+      if (updates.sizes !== undefined || updates.colors !== undefined || updates.inventory !== undefined) {
+        const existingProduct = await getProductById(id);
+        const targetSizes =
+          updates.sizes && updates.sizes.length > 0
+            ? updates.sizes
+            : existingProduct?.sizes && existingProduct.sizes.length > 0
+            ? existingProduct.sizes
+            : ['S', 'M', 'L', 'XL'];
+        const targetColors =
+          updates.colors && updates.colors.length > 0
+            ? updates.colors
+            : existingProduct?.colors && existingProduct.colors.length > 0
+            ? existingProduct.colors
+            : ['Onyx Black'];
+        const targetTotalInventory =
+          updates.inventory !== undefined ? Number(updates.inventory) : (existingProduct?.inventory ?? 50);
+
+        const totalCombos = Math.max(1, targetSizes.length * targetColors.length);
+        const qtyPerVariant = Math.floor(targetTotalInventory / totalCombos);
+        let remainder = targetTotalInventory % totalCombos;
+
+        // Clear and recreate variants so removed sizes/colors never reappear
+        await supabase.from('product_variants').delete().eq('product_id', id);
+        const variantsToInsert: any[] = [];
+        for (const color of targetColors) {
+          for (const size of targetSizes) {
+            const extra = remainder > 0 ? 1 : 0;
+            if (remainder > 0) remainder -= 1;
+            const sku = `${id.toUpperCase()}-${color.replace(/\s+/g, '').slice(0, 3).toUpperCase()}-${size}`;
+            variantsToInsert.push({
+              product_id: id,
+              sku,
+              size,
+              color,
+              inventory_quantity: Math.max(0, qtyPerVariant + extra),
+              is_active: true,
+            });
+          }
+        }
+        if (variantsToInsert.length > 0) {
+          const { error: varErr } = await supabase.from('product_variants').insert(variantsToInsert);
+          if (varErr) {
+            console.warn('[ProductsStore] Variant sync warning:', varErr.message);
+          }
         }
       }
     }

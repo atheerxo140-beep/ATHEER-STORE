@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 export interface Subscriber {
   id: string;
@@ -18,7 +19,7 @@ function getSubscribersStorePath(): string {
   }
 }
 
-function readSubscribers(): Subscriber[] {
+function readSubscribersLocal(): Subscriber[] {
   try {
     const storePath = getSubscribersStorePath();
     if (fs.existsSync(storePath)) {
@@ -30,32 +31,42 @@ function readSubscribers(): Subscriber[] {
   return [];
 }
 
-function writeSubscribers(subs: Subscriber[]) {
+function writeSubscribersLocal(subs: Subscriber[]) {
   try {
     const storePath = getSubscribersStorePath();
     fs.writeFileSync(storePath, JSON.stringify(subs, null, 2), 'utf8');
   } catch (e) {
-    console.error('[subscriberService] Error writing subscribers:', e);
+    console.warn('[subscriberService] Error writing local subscribers:', e);
   }
 }
 
-export function getAllSubscribers(): Subscriber[] {
-  return readSubscribers();
+export async function getAllSubscribersAsync(): Promise<Subscriber[]> {
+  const cloud = await readStoreSettingsJson<Subscriber[]>('subscribers_row');
+  if (Array.isArray(cloud)) {
+    writeSubscribersLocal(cloud);
+    return cloud;
+  }
+  return readSubscribersLocal();
 }
 
-export function addSubscriber(email: string, locale: string = 'ar'): { success: boolean; isNew: boolean } {
+export function getAllSubscribers(): Subscriber[] {
+  return readSubscribersLocal();
+}
+
+export async function addSubscriberAsync(email: string, locale: string = 'ar'): Promise<{ success: boolean; isNew: boolean }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail || !cleanEmail.includes('@')) {
     throw new Error('Invalid email address');
   }
 
-  const subs = readSubscribers();
+  const subs = await getAllSubscribersAsync();
   const existing = subs.find((s) => s.email.toLowerCase() === cleanEmail);
 
   if (existing) {
     if (!existing.isActive) {
       existing.isActive = true;
-      writeSubscribers(subs);
+      writeSubscribersLocal(subs);
+      await writeStoreSettingsJson('subscribers_row', 'NEWSLETTER_SUBSCRIBERS', 'المشتركون في النشرة البريدية', subs);
     }
     return { success: true, isNew: false };
   }
@@ -68,6 +79,7 @@ export function addSubscriber(email: string, locale: string = 'ar'): { success: 
     isActive: true,
   });
 
-  writeSubscribers(subs);
+  writeSubscribersLocal(subs);
+  await writeStoreSettingsJson('subscribers_row', 'NEWSLETTER_SUBSCRIBERS', 'المشتركون في النشرة البريدية', subs);
   return { success: true, isNew: true };
 }

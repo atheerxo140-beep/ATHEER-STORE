@@ -211,13 +211,17 @@ export const persistShippingData = async (): Promise<void> => {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
-        await supabase.from('store_settings').upsert({
+        const { error } = await supabase.from('store_settings').upsert({
           id: 'shipping_zones_row',
           cairo_showrooms_ar: JSON.stringify(payload),
           updated_at: new Date().toISOString(),
         });
-      } catch (err) {
-        console.warn('[ShippingZones] Supabase store_settings upsert error:', err);
+        if (error) {
+          throw new Error(`Supabase shipping save failed: ${error.message}`);
+        }
+      } catch (err: any) {
+        console.error('[ShippingZones] Supabase store_settings upsert error:', err);
+        throw err;
       }
     }
   }

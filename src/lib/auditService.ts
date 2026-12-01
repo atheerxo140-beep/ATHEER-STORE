@@ -1,9 +1,20 @@
 import fs from 'fs';
-import path from 'path';
 import { AuditLog } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
+import { readStoreSettingsJson, writeStoreSettingsJson } from '@/lib/supabaseKvStore';
 
 const getStorePath = () => getStoreFilePath('audit_logs_store.json');
+
+export async function getAuditLogsAsync(): Promise<AuditLog[]> {
+  const cloud = await readStoreSettingsJson<AuditLog[]>('audit_logs_row');
+  if (Array.isArray(cloud)) {
+    try {
+      fs.writeFileSync(getStorePath(), JSON.stringify(cloud, null, 2), 'utf8');
+    } catch (e) {}
+    return cloud;
+  }
+  return getAuditLogs();
+}
 
 export function getAuditLogs(): AuditLog[] {
   try {
@@ -33,7 +44,12 @@ export function logAuditEvent(actorEmail: string, action: string, section: strin
     logs.unshift(newLog);
     // Keep last 500 audit logs to prevent unbounded growth
     const trimmed = logs.slice(0, 500);
-    fs.writeFileSync(getStorePath(), JSON.stringify(trimmed, null, 2), 'utf8');
+    try {
+      fs.writeFileSync(getStorePath(), JSON.stringify(trimmed, null, 2), 'utf8');
+    } catch (e) {}
+    writeStoreSettingsJson('audit_logs_row', 'AUDIT_LOGS', 'سجل نشاط الإدارة', trimmed).catch((e) =>
+      console.warn('[AuditService] Cloud sync warning:', e)
+    );
   } catch (e) {
     console.error('[AuditService] Failed to record audit log', e);
   }
