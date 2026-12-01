@@ -18,17 +18,6 @@ export const defaultCoupons: Coupon[] = [
     createdAt: new Date().toISOString(),
   },
   {
-    id: 'coup-02',
-    code: 'FAMILY15',
-    discountType: 'percentage',
-    discountValue: 15,
-    minOrderAmount: 1400,
-    usageLimit: 500,
-    timesUsed: 0,
-    isActive: true,
-    createdAt: new Date().toISOString(),
-  },
-  {
     id: 'coup-03',
     code: 'WELCOME100',
     discountType: 'fixed',
@@ -97,7 +86,7 @@ export const currentCoupons: Coupon[] = globalForCoupons.currentCoupons || loadC
 globalForCoupons.currentCoupons = currentCoupons;
 
 let lastCouponSyncTime = 0;
-const COUPON_CACHE_TTL_MS = 1000;
+const COUPON_CACHE_TTL_MS = 0;
 
 // Durable cloud persistence to Supabase
 async function persistCouponsState(): Promise<void> {

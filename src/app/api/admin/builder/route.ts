@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  getSectionsOrder,
+  getSectionsOrderAsync,
   getBuilderDraft,
   saveBuilderDraft,
   getBuilderVersions,
   publishBuilderContent,
   rollbackBuilderVersion,
 } from '@/lib/builderService';
-import { getThemeConfig } from '@/lib/themeService';
+import { getThemeConfigAsync } from '@/lib/themeService';
 import { verifyAdminRequest } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -18,10 +18,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: auth.error }, { status: auth.statusCode });
   }
 
-  const sections = getSectionsOrder();
+  const [sections, theme] = await Promise.all([getSectionsOrderAsync(), getThemeConfigAsync()]);
   const draft = getBuilderDraft();
   const versions = getBuilderVersions();
-  const theme = getThemeConfig();
 
   return NextResponse.json({
     success: true,

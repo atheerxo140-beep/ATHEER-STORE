@@ -6,6 +6,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { ProductBottomSheet } from '@/components/ProductBottomSheet';
 import { useLanguage } from '@/context/LanguageContext';
 import { useHomepageContent } from '@/hooks/useHomepageContent';
+import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
 import { useCart } from '@/context/CartContext';
 import { matchesProduct } from '@/lib/searchUtils';
 import {
@@ -25,10 +26,11 @@ import {
 export const ProductGrid: React.FC = () => {
   const { t, language, formatPrice, isRtl } = useLanguage();
   const { content } = useHomepageContent();
+  const { initialProducts, isHydratedFromServer } = useStoreBootstrap();
   const { addItem } = useCart();
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>(() => initialProducts);
+  const [loading, setLoading] = useState(!isHydratedFromServer);
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);

@@ -9,6 +9,7 @@ import { useWishlist } from '@/context/WishlistContext';
 import { useCustomerAuth } from '@/context/CustomerAuthContext';
 import { useThemeMode } from '@/context/ThemeModeContext';
 import { useHomepageContent } from '@/hooks/useHomepageContent';
+import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
 import { Product } from '@/types';
 import { matchesProduct } from '@/lib/searchUtils';
 import {
@@ -35,6 +36,7 @@ export const Header: React.FC = () => {
   const router = useRouter();
   const { language, setLanguage, isRtl, t, formatPrice } = useLanguage();
   const { content } = useHomepageContent();
+  const { initialProducts } = useStoreBootstrap();
   const { totalCount, setIsCartOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const { customer, isAuthenticated } = useCustomerAuth();
@@ -48,7 +50,7 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(() => initialProducts);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {

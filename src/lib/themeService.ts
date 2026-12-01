@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { cache } from 'react';
 import { ThemeConfig } from '@/types';
 import { getStoreFilePath } from '@/lib/storePath';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
@@ -258,15 +259,7 @@ const globalForTheme = global as unknown as { currentThemeConfig?: ThemeConfig }
 export let currentThemeConfig: ThemeConfig = globalForTheme.currentThemeConfig || readLocalTheme();
 globalForTheme.currentThemeConfig = currentThemeConfig;
 
-let lastThemeSync = 0;
-const THEME_TTL_MS = 2000;
-
-export async function getThemeConfigAsync(): Promise<ThemeConfig> {
-  const now = Date.now();
-  if (now - lastThemeSync < THEME_TTL_MS && globalForTheme.currentThemeConfig) {
-    return globalForTheme.currentThemeConfig;
-  }
-
+async function fetchThemeConfigLive(): Promise<ThemeConfig> {
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
     if (supabase) {
@@ -283,7 +276,6 @@ export async function getThemeConfigAsync(): Promise<ThemeConfig> {
             const merged = { ...defaultThemeConfig, ...parsed };
             currentThemeConfig = merged;
             globalForTheme.currentThemeConfig = merged;
-            lastThemeSync = now;
             writeLocalTheme(merged);
             return merged;
           }
@@ -296,12 +288,13 @@ export async function getThemeConfigAsync(): Promise<ThemeConfig> {
 
   currentThemeConfig = readLocalTheme();
   globalForTheme.currentThemeConfig = currentThemeConfig;
-  lastThemeSync = now;
   return currentThemeConfig;
 }
 
+export const getThemeConfigAsync = cache(fetchThemeConfigLive);
+
 export async function updateThemeConfigAsync(updates: Partial<ThemeConfig>): Promise<ThemeConfig> {
-  const current = await getThemeConfigAsync();
+  const current = await fetchThemeConfigLive();
   const updated: ThemeConfig = { ...current, ...updates };
 
   // If black was changed but charcoal/stone/border were not explicitly passed, auto-harmonize them

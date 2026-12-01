@@ -33,9 +33,10 @@ export async function POST(req: NextRequest) {
       }
     } catch (e) {}
 
-    // 2. Check Promotion Rules (e.g. FAMILY15 bundle or promo rules)
+    // 2. Check Promotion Rules (always fetch fresh from Supabase)
     try {
-      const { evaluateCartPromotions } = await import('@/lib/promotionService');
+      const { fetchPromotionsFromDb, evaluateCartPromotions } = await import('@/lib/promotionService');
+      await fetchPromotionsFromDb();
       const promoRes = evaluateCartPromotions(body.itemCount || 1, subtotal, cleanCode);
       if (promoRes.appliedDiscount > 0) {
         return NextResponse.json({

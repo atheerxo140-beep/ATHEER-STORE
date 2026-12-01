@@ -1,22 +1,5 @@
 [
   {
-    "id": "promo-bundle-15",
-    "code": "FAMILY15",
-    "titleAr": "خصم 15% على الباندل أو قطعتين",
-    "titleEn": "15% OFF On 2+ Pieces (Winter Bundle)",
-    "descriptionAr": "دفا العيلة… من أثير. اختر أي قطعتين هودي أو سويت شيرت أو تريننج واحصل على خصم 15% فوري من الإجمالي.",
-    "descriptionEn": "Winter bundle offer. Pick any 2 pieces and receive an instant 15% discount.",
-    "type": "bundle_items",
-    "discountValue": 15,
-    "minItemsRequired": 2,
-    "minSpendEgp": 1400,
-    "isAutomatic": false,
-    "isActive": true,
-    "startDate": "2026-11-01T00:00:00.000Z",
-    "endDate": "2027-04-01T00:00:00.000Z",
-    "timesUsed": 34
-  },
-  {
     "id": "promo-general-10",
     "code": "ATHEER10",
     "titleAr": "كوبون خصم 10% فوري",

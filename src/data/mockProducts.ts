@@ -1,9 +1,11 @@
 import { Product } from '@/types';
+import { cache } from 'react';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { cleanMojibake } from '@/lib/encodingUtils';
 import fs from 'fs';
 import path from 'path';
 import { getStoreFilePath } from '@/lib/storePath';
+import { revalidatePath } from 'next/cache';
 
 function getProductsJsonPath(): string {
   if (typeof window !== 'undefined') return '';
@@ -57,20 +59,14 @@ export const currentProducts: Product[] = globalForProducts.currentProducts || l
 globalForProducts.currentProducts = currentProducts;
 
 let lastProductSyncTime = 0;
-const PRODUCT_CACHE_TTL_MS = 1000; // 1 second fast sync to prevent stale product flash
 
-export const getAllProducts = async (): Promise<Product[]> => {
-  // If memory cache is fresh and not invalidated, return cached list
-  if (Date.now() - lastProductSyncTime < PRODUCT_CACHE_TTL_MS && currentProducts.length > 0) {
-    return currentProducts;
-  }
-
+const fetchAllProductsLive = async (): Promise<Product[]> => {
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
         const timeoutPromise = new Promise<{ data: any; error: any }>((resolve) =>
-          setTimeout(() => resolve({ data: null, error: new Error('Products fetch timeout') }), 6000)
+          setTimeout(() => resolve({ data: null, error: new Error('Products fetch timeout') }), 7500)
         );
 
         const fetchPromise = supabase
@@ -128,8 +124,11 @@ export const getAllProducts = async (): Promise<Product[]> => {
     }
   }
 
-  return currentProducts;
+  return loadProductsFromDisk();
 };
+
+// Deduplicate per SSR request using React cache(), always live across HTTP requests
+export const getAllProducts = cache(fetchAllProductsLive);
 
 export const getProductById = async (id: string): Promise<Product | undefined> => {
   if (isSupabaseConfigured()) {
@@ -243,6 +242,10 @@ export const addProduct = async (product: Product): Promise<Product> => {
   persistProductsToDisk(currentProducts);
   lastProductSyncTime = 0; // Force immediate refresh
 
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
+
   return product;
 };
 
@@ -286,6 +289,9 @@ export const updateProduct = async (id: string, updates: Partial<Product>): Prom
     persistProductsToDisk(currentProducts);
   }
   lastProductSyncTime = 0; // Force immediate refresh
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
   const product = index !== -1 ? currentProducts[index] : (updates as Product);
   return product;
 };
@@ -320,6 +326,10 @@ export const deleteProduct = async (id: string): Promise<boolean> => {
 
   // 4. Invalidate sync time so subsequent requests get fresh state
   lastProductSyncTime = 0;
+
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
 
   return true;
 };

@@ -8,18 +8,7 @@
     "usageLimit": 500,
     "timesUsed": 0,
     "isActive": true,
-    "createdAt": "2026-11-15T04:03:31.629Z"
-  },
-  {
-    "id": "coup-02",
-    "code": "FAMILY15",
-    "discountType": "percentage",
-    "discountValue": 15,
-    "minOrderAmount": 1400,
-    "usageLimit": 500,
-    "timesUsed": 0,
-    "isActive": true,
-    "createdAt": "2026-11-15T04:03:31.630Z"
+    "createdAt": "2026-11-30T23:09:06.069Z"
   },
   {
     "id": "coup-03",
@@ -30,7 +19,7 @@
     "usageLimit": 1000,
     "timesUsed": 0,
     "isActive": true,
-    "createdAt": "2026-11-15T04:03:31.630Z"
+    "createdAt": "2026-11-30T23:09:06.070Z"
   },
   {
     "id": "coup-04",
@@ -41,6 +30,6 @@
     "usageLimit": 200,
     "timesUsed": 0,
     "isActive": true,
-    "createdAt": "2026-11-15T04:03:31.630Z"
+    "createdAt": "2026-11-30T23:09:06.070Z"
   }
 ]

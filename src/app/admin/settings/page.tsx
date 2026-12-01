@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { StoreSettings, PaymentMethodConfig } from '@/types';
-import { defaultStoreSettings } from '@/data/defaultStoreSettings';
+import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
 import { adminFetch } from '@/lib/adminAuthClient';
 import {
   Settings,
@@ -43,9 +43,10 @@ import { applyThemeToDom } from '@/lib/themeClient';
 
 export default function AdminSettingsPage() {
   const { language, isRtl } = useLanguage();
+  const { initialSettings } = useStoreBootstrap();
   const isAr = language === 'ar';
 
-  const [settings, setSettings] = useState<StoreSettings>(defaultStoreSettings);
+  const [settings, setSettings] = useState<StoreSettings>(() => initialSettings);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);

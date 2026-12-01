@@ -10,7 +10,7 @@ const getStorePath = () => getStoreFilePath('categories_store.json');
 // In-memory cache
 const globalForCategories = global as unknown as { currentCategories?: CategoryItem[] };
 let lastSyncTime = 0;
-const CACHE_TTL_MS = 1000;
+const CACHE_TTL_MS = 0;
 
 function loadCategoriesFromDisk(): CategoryItem[] {
   try {

@@ -1,10 +1,12 @@
 import { StoreSettings } from '@/types';
 import fs from 'fs';
 import path from 'path';
+import { cache } from 'react';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { defaultStoreSettings } from './defaultStoreSettings';
 import { cleanMojibake } from '@/lib/encodingUtils';
 import { getStoreFilePath } from '@/lib/storePath';
+import { revalidatePath } from 'next/cache';
 
 export { defaultStoreSettings };
 
@@ -67,23 +69,13 @@ export function normalizeWhatsAppNumber(raw: string): string {
   return digits;
 }
 
-// Cache tracking for cloud sync to prevent network blocking on each request
-let lastSettingsSyncTime = 0;
-const SETTINGS_CACHE_TTL_MS = 1000; // 1 second memory cache for instant live reactivity
-
-export const getStoreSettings = async (): Promise<StoreSettings> => {
-  // If memory cache is fresh, return immediately in 0ms
-  const now = Date.now();
-  if (now - lastSettingsSyncTime < SETTINGS_CACHE_TTL_MS && currentStoreSettings.storeNameEn) {
-    return currentStoreSettings;
-  }
-
+const fetchStoreSettingsLive = async (): Promise<StoreSettings> => {
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
         const timeoutPromise = new Promise<{ data: any; error: any }>((resolve) =>
-          setTimeout(() => resolve({ data: null, error: new Error('Settings fetch timeout') }), 1200)
+          setTimeout(() => resolve({ data: null, error: new Error('Settings fetch timeout') }), 7500)
         );
 
         const fetchPromise = supabase
@@ -93,8 +85,6 @@ export const getStoreSettings = async (): Promise<StoreSettings> => {
           .single();
 
         const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
-
-        lastSettingsSyncTime = Date.now();
 
         if (!error && data) {
           let rawShowroomEn = data.cairo_showrooms_en || '';
@@ -134,6 +124,7 @@ export const getStoreSettings = async (): Promise<StoreSettings> => {
           };
 
           Object.assign(currentStoreSettings, cloudSettings);
+          persistLocalSettings(cloudSettings);
           return cloudSettings;
         }
       } catch (err) {
@@ -142,25 +133,26 @@ export const getStoreSettings = async (): Promise<StoreSettings> => {
     }
   }
 
-  lastSettingsSyncTime = Date.now();
-  return currentStoreSettings;
+  return loadLocalSettings();
 };
+
+export const getStoreSettings = cache(fetchStoreSettingsLive);
 
 export const updateStoreSettings = async (
   updates: Partial<StoreSettings>
 ): Promise<StoreSettings> => {
+  const current = await fetchStoreSettingsLive();
   if (updates.whatsappNumber) {
     updates.whatsappNumber = normalizeWhatsAppNumber(updates.whatsappNumber);
   }
 
   const updated: StoreSettings = {
-    ...currentStoreSettings,
+    ...current,
     ...updates,
   };
 
   Object.assign(currentStoreSettings, updated);
   persistLocalSettings(updated);
-  lastSettingsSyncTime = 0; // Immediate cache invalidation
 
   if (isSupabaseConfigured()) {
     try {
@@ -198,6 +190,10 @@ export const updateStoreSettings = async (
       console.warn('[storeSettingsStore] Supabase sync exception:', sbErr?.message);
     }
   }
+
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
 
   return updated;
 };

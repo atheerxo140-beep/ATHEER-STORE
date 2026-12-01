@@ -2,18 +2,16 @@
 
 import { useEffect } from 'react';
 import { applyThemeToDom } from '@/lib/themeClient';
+import { ThemeConfig } from '@/types';
 
-export function ThemeClientSync() {
+export function ThemeClientSync({ serverTheme }: { serverTheme?: ThemeConfig }) {
   useEffect(() => {
-    // 1. Check localStorage for fast instant activation
-    try {
-      const saved = localStorage.getItem('atheer_custom_theme');
-      if (saved) {
-        applyThemeToDom(JSON.parse(saved));
-      }
-    } catch (e) {}
+    // 1. Apply authoritative server theme immediately & overwrite any stale localStorage cache
+    if (serverTheme) {
+      applyThemeToDom(serverTheme);
+    }
 
-    // 2. Fetch authoritative theme from Supabase / server
+    // 2. Keep synced on live API updates
     fetch(`/api/theme?_t=${Date.now()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
@@ -25,7 +23,7 @@ export function ThemeClientSync() {
         console.warn('[ThemeClientSync] Server sync warning', err);
       });
 
-    // 3. Listen for changes in other open tabs
+    // 3. Listen for changes across open admin/store tabs
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'atheer_custom_theme' && e.newValue) {
         try {
@@ -36,7 +34,7 @@ export function ThemeClientSync() {
 
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+  }, [serverTheme]);
 
   return null;
 }

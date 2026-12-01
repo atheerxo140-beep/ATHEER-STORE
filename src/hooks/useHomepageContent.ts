@@ -2,15 +2,21 @@
 
 import { useState, useEffect } from 'react';
 import { HomepageContent } from '@/types';
-import { defaultHomepageContent } from '@/data/defaultHomepageContent';
 import { adminFetch } from '@/lib/adminAuthClient';
+import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
 
-let cachedContent: HomepageContent = { ...defaultHomepageContent };
+let cachedContent: HomepageContent | null = null;
 const listeners = new Set<(c: HomepageContent) => void>();
 
 export function useHomepageContent() {
-  const [content, setContent] = useState<HomepageContent>(cachedContent);
+  const { initialContent, isHydratedFromServer } = useStoreBootstrap();
+  const [content, setContent] = useState<HomepageContent>(() => cachedContent || initialContent);
   const [loading, setLoading] = useState(false);
+
+  // Sync SSR initialContent into module cache if not yet set
+  if (!cachedContent && isHydratedFromServer) {
+    cachedContent = initialContent;
+  }
 
   useEffect(() => {
     const listener = (newContent: HomepageContent) => {
@@ -18,8 +24,8 @@ export function useHomepageContent() {
     };
     listeners.add(listener);
 
-    // Initial fetch without stale cache
-    fetch('/api/homepage-content', { cache: 'no-store' })
+    // Fetch live API to catch any client-side edits made during session
+    fetch(`/api/homepage-content?_t=${Date.now()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.content) {

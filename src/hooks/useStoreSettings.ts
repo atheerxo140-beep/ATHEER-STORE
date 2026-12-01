@@ -2,14 +2,19 @@
 
 import { useState, useEffect } from 'react';
 import { StoreSettings } from '@/types';
-import { defaultStoreSettings } from '@/data/defaultStoreSettings';
+import { useStoreBootstrap } from '@/context/StoreBootstrapContext';
 
-let cachedSettings: StoreSettings = { ...defaultStoreSettings };
+let cachedSettings: StoreSettings | null = null;
 const listeners = new Set<(s: StoreSettings) => void>();
 
 export function useStoreSettings() {
-  const [settings, setSettings] = useState<StoreSettings>(cachedSettings);
+  const { initialSettings, isHydratedFromServer } = useStoreBootstrap();
+  const [settings, setSettings] = useState<StoreSettings>(() => cachedSettings || initialSettings);
   const [loading, setLoading] = useState(false);
+
+  if (!cachedSettings && isHydratedFromServer) {
+    cachedSettings = initialSettings;
+  }
 
   useEffect(() => {
     const listener = (newSettings: StoreSettings) => {
@@ -17,12 +22,12 @@ export function useStoreSettings() {
     };
     listeners.add(listener);
 
-    fetch('/api/settings', { cache: 'no-store' })
+    fetch(`/api/settings?_t=${Date.now()}`, { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.settings) {
-          cachedSettings = { ...cachedSettings, ...data.settings };
-          listeners.forEach((l) => l(cachedSettings));
+          cachedSettings = { ...(cachedSettings || initialSettings), ...data.settings };
+          listeners.forEach((l) => l(cachedSettings!));
         }
       })
       .catch((err) => {
@@ -32,7 +37,7 @@ export function useStoreSettings() {
     return () => {
       listeners.delete(listener);
     };
-  }, []);
+  }, [initialSettings]);
 
   return { settings, loading };
 }

@@ -11,16 +11,23 @@ import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { Footer } from '@/components/Footer';
 import { FloatingCartToast } from '@/components/FloatingCartToast';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
-import { getThemeConfig } from '@/lib/themeService';
-import { getSectionsOrder } from '@/lib/builderService';
+import { getThemeConfigAsync } from '@/lib/themeService';
+import { getHomepageContent } from '@/data/homepageContentStore';
+import { getSectionsOrderAsync, defaultSectionsOrder } from '@/lib/builderService';
 import { ShieldCheck, MessageCircle, Clock, Flame } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export default function HomePage() {
-  const theme = getThemeConfig();
-  const sections = getSectionsOrder();
+export default async function HomePage() {
+  const [theme, content] = await Promise.all([
+    getThemeConfigAsync(),
+    getHomepageContent(),
+  ]);
+  const sections =
+    Array.isArray(content.sectionsOrder) && content.sectionsOrder.length > 0
+      ? content.sectionsOrder
+      : await getSectionsOrderAsync() || defaultSectionsOrder;
 
   // If Owner activated Maintenance Mode
   if (theme.maintenanceMode) {

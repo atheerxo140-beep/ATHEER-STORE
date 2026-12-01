@@ -60,7 +60,7 @@ export const currentPromotions: PromotionRule[] =
 globalForPromotions.currentPromotions = currentPromotions;
 
 let lastPromoSyncTime = 0;
-const PROMO_CACHE_TTL_MS = 1000;
+const PROMO_CACHE_TTL_MS = 0;
 
 async function persistPromotionsState(): Promise<void> {
   writeLocalPromotions(currentPromotions);

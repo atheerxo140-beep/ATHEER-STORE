@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { BuilderSection, BuilderSnapshot } from '@/types';
-import { getThemeConfig, updateThemeConfig } from '@/lib/themeService';
+import { getThemeConfig, getThemeConfigAsync, updateThemeConfig, updateThemeConfigAsync } from '@/lib/themeService';
 import { defaultHomepageContent } from '@/data/defaultHomepageContent';
+import { getHomepageContent, updateHomepageContent } from '@/data/homepageContentStore';
 import { logAuditEvent } from '@/lib/auditService';
 import { getStoreFilePath } from '@/lib/storePath';
 import { revalidatePath } from 'next/cache';
@@ -22,6 +23,18 @@ export const defaultSectionsOrder: BuilderSection[] = [
   { id: 'faq', type: 'faq', nameEn: 'Interactive FAQ Accordions', nameAr: 'الأسئلة الشائعة وإرشادات المقاسات', enabled: true, order: 8 },
   { id: 'newsletter', type: 'newsletter', nameEn: 'VIP Drop Club Membership', nameAr: 'نادي النخبة والنشرة البريدية', enabled: true, order: 9 },
 ];
+
+export async function getSectionsOrderAsync(): Promise<BuilderSection[]> {
+  try {
+    const liveContent = await getHomepageContent();
+    if (Array.isArray(liveContent.sectionsOrder) && liveContent.sectionsOrder.length > 0) {
+      return liveContent.sectionsOrder;
+    }
+  } catch (e) {
+    console.warn('[BuilderService] Live sectionsOrder fetch failed, using disk fallback');
+  }
+  return getSectionsOrder();
+}
 
 export function getSectionsOrder(): BuilderSection[] {
   try {
@@ -91,9 +104,16 @@ export function publishBuilderContent(payload: { homepageContent: any; themeConf
 
     fs.writeFileSync(contentPath, JSON.stringify(mergedContent, null, 2), 'utf8');
 
+    // Also persist to Supabase homepage_content_row & theme_row
+    updateHomepageContent(mergedContent).catch((e) =>
+      console.warn('[BuilderService] Async Supabase homepage publish error:', e)
+    );
+
     // 2. Update theme config if provided
     if (payload.themeConfig) {
-      updateThemeConfig(payload.themeConfig);
+      updateThemeConfigAsync(payload.themeConfig).catch((e) =>
+        console.warn('[BuilderService] Async Supabase theme publish error:', e)
+      );
     }
 
     // 3. Save snapshot version in versions store

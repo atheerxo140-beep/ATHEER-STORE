@@ -1,10 +1,12 @@
 import { HomepageContent } from '@/types';
 import fs from 'fs';
 import path from 'path';
+import { cache } from 'react';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { defaultHomepageContent } from './defaultHomepageContent';
 import { cleanMojibake } from '@/lib/encodingUtils';
 import { getStoreFilePath } from '@/lib/storePath';
+import { revalidatePath } from 'next/cache';
 
 export { defaultHomepageContent };
 
@@ -16,7 +18,7 @@ function loadLocalContent(): HomepageContent {
     if (fs.existsSync(filePath)) {
       const data = fs.readFileSync(filePath, 'utf8');
       const parsed = JSON.parse(data);
-      if (parsed && parsed.heroTitleEn) {
+      if (parsed && (parsed.heroTitleEn || parsed.heroTitleAr)) {
         return { ...defaultHomepageContent, ...parsed };
       }
     }
@@ -41,20 +43,13 @@ export const currentHomepageContent: HomepageContent =
   globalForContent.currentHomepageContent || loadLocalContent();
 globalForContent.currentHomepageContent = currentHomepageContent;
 
-let lastContentSyncTime = 0;
-const CONTENT_CACHE_TTL_MS = 1000; // 1 second fast sync to prevent stale content flash
-
-export const getHomepageContent = async (): Promise<HomepageContent> => {
-  if (Date.now() - lastContentSyncTime < CONTENT_CACHE_TTL_MS && currentHomepageContent.heroTitleEn) {
-    return currentHomepageContent;
-  }
-
+const fetchHomepageContentLive = async (): Promise<HomepageContent> => {
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
     if (supabase) {
       try {
         const timeoutPromise = new Promise<{ data: any; error: any }>((resolve) =>
-          setTimeout(() => resolve({ data: null, error: new Error('Content fetch timeout') }), 1200)
+          setTimeout(() => resolve({ data: null, error: new Error('Content fetch timeout') }), 7500)
         );
 
         const fetchPromise = supabase
@@ -64,13 +59,12 @@ export const getHomepageContent = async (): Promise<HomepageContent> => {
           .single();
 
         const { data, error } = await Promise.race([fetchPromise, timeoutPromise]);
-        lastContentSyncTime = Date.now();
 
         if (!error && data && data.cairo_showrooms_ar) {
           try {
             const rawJson = cleanMojibake(data.cairo_showrooms_ar);
             const cloudContent = JSON.parse(rawJson) as HomepageContent;
-            if (cloudContent && cloudContent.heroTitleAr) {
+            if (cloudContent && (cloudContent.heroTitleAr || cloudContent.heroTitleEn)) {
               // Sanitize Arabic fields
               cloudContent.announcementTextAr = cleanMojibake(cloudContent.announcementTextAr);
               cloudContent.heroBadgeAr = cleanMojibake(cloudContent.heroBadgeAr);
@@ -88,6 +82,7 @@ export const getHomepageContent = async (): Promise<HomepageContent> => {
               }
               const merged: HomepageContent = { ...defaultHomepageContent, ...cloudContent };
               Object.assign(currentHomepageContent, merged);
+              persistLocalContent(merged);
               return merged;
             }
           } catch (jsonErr) {
@@ -100,13 +95,16 @@ export const getHomepageContent = async (): Promise<HomepageContent> => {
     }
   }
 
-  return currentHomepageContent;
+  return loadLocalContent();
 };
+
+// Deduplicate per SSR request using React cache(), always live across HTTP requests
+export const getHomepageContent = cache(fetchHomepageContentLive);
 
 export const updateHomepageContent = async (
   newContent: Partial<HomepageContent>
 ): Promise<HomepageContent> => {
-  const current = await getHomepageContent();
+  const current = await fetchHomepageContentLive();
   const updated: HomepageContent = {
     ...current,
     ...newContent,
@@ -115,7 +113,6 @@ export const updateHomepageContent = async (
 
   Object.assign(currentHomepageContent, updated);
   persistLocalContent(updated);
-  lastContentSyncTime = 0; // Force immediate invalidation across all requests
 
   if (isSupabaseConfigured()) {
     const supabase = getSupabaseServer();
@@ -142,6 +139,10 @@ export const updateHomepageContent = async (
       }
     }
   }
+
+  try {
+    revalidatePath('/', 'layout');
+  } catch (e) {}
 
   return updated;
 };

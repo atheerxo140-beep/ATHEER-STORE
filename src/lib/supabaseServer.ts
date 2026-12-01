@@ -7,7 +7,8 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 let supabaseServerInstance: SupabaseClient | null = null;
 let isSupabaseHealthy = true;
 let lastSupabaseFailureTime = 0;
-const BREAKER_COOLDOWN_MS = 60 * 1000; // 60 seconds circuit-breaker cooldown
+let consecutiveFailures = 0;
+const BREAKER_COOLDOWN_MS = 5 * 1000; // 5 seconds quick recovery cooldown
 
 export const isSupabaseConfigured = (): boolean => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,14 +29,14 @@ export const isSupabaseConfigured = (): boolean => {
     return false;
   }
 
-  // Circuit breaker: If Supabase failed recently (e.g. host unreachable / DNS failure / timeout),
-  // trip the breaker so every server request doesn't hang for 10-20 seconds.
+  // Short-lived circuit breaker only after repeated network failures
   if (!isSupabaseHealthy) {
     if (Date.now() - lastSupabaseFailureTime < BREAKER_COOLDOWN_MS) {
       return false;
     }
     // Cooldown passed, allow probe
     isSupabaseHealthy = true;
+    consecutiveFailures = 0;
   }
 
   return true;
@@ -62,7 +63,7 @@ export const getSupabaseServer = (): SupabaseClient | null => {
       global: {
         fetch: async (url, options = {}) => {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 1200);
+          const timeoutId = setTimeout(() => controller.abort(), 8000);
 
           try {
             const res = await fetch(url, {
@@ -72,12 +73,22 @@ export const getSupabaseServer = (): SupabaseClient | null => {
             });
             clearTimeout(timeoutId);
             isSupabaseHealthy = true;
+            consecutiveFailures = 0;
             return res;
           } catch (err: any) {
             clearTimeout(timeoutId);
-            isSupabaseHealthy = false;
-            lastSupabaseFailureTime = Date.now();
-            console.warn('[Supabase Circuit-Breaker Tripped] Remote host unreachable. Fast local fallback active.');
+            // Ignore Next.js internal static-generation abort signals
+            if (err?.digest === 'DYNAMIC_SERVER_USAGE' || String(err?.message || '').includes('Dynamic server usage')) {
+              throw err;
+            }
+            consecutiveFailures += 1;
+            if (consecutiveFailures >= 3) {
+              isSupabaseHealthy = false;
+              lastSupabaseFailureTime = Date.now();
+              console.warn('[Supabase Circuit-Breaker Tripped] Remote host unreachable. Short 5s fallback active.');
+            } else {
+              console.warn('[Supabase Fetch Warning]', err?.message || err);
+            }
             throw err;
           }
         },

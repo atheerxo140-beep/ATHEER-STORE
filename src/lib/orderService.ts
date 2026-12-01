@@ -1,8 +1,8 @@
 import { getProductById } from '@/data/mockProducts';
-import { calculateShippingFee, getShippingZoneById, getZoneByGovernorate } from '@/data/shippingZones';
+import { calculateShippingFee, fetchShippingZonesFromDb, getShippingZoneById, getZoneByGovernorate } from '@/data/shippingZones';
 import { getSupabaseServer, isSupabaseConfigured } from '@/lib/supabaseServer';
 import { localOrdersStore, saveLocalOrder, StoredOrder } from '@/data/localOrdersStore';
-import { getCouponByCode } from '@/data/couponsStore';
+import { fetchCouponsFromDb, getCouponByCode } from '@/data/couponsStore';
 import { addInventoryLog } from '@/data/inventoryLogsStore';
 import { notifyAdminOfNewOrder } from '@/lib/orderNotificationService';
 
@@ -204,7 +204,8 @@ export const createOrder = async (input: CreateOrderInput): Promise<OrderCreatio
     matchedProducts.push({ product, quantity: itemInput.quantity });
   }
 
-  // 7. Calculate Shipping Fee Strictly on Server from Egyptian Zones
+  // 7. Calculate Shipping Fee Strictly on Server from live Egyptian Zones
+  await fetchShippingZonesFromDb();
   const zone = input.shippingZoneId
     ? getShippingZoneById(input.shippingZoneId) || getZoneByGovernorate(input.governorate)
     : getZoneByGovernorate(input.governorate);
@@ -217,6 +218,7 @@ export const createOrder = async (input: CreateOrderInput): Promise<OrderCreatio
 
   if (input.couponCode && input.couponCode.trim()) {
     const rawCode = input.couponCode.trim().toUpperCase();
+    await fetchCouponsFromDb();
 
     // A. Check if it is a Loyalty Reward Voucher
     try {
@@ -250,7 +252,8 @@ export const createOrder = async (input: CreateOrderInput): Promise<OrderCreatio
     // C. Check promotion rules (e.g. bundle discounts)
     if (discountAmount === 0) {
       try {
-        const { evaluateCartPromotions } = await import('@/lib/promotionService');
+        const { fetchPromotionsFromDb, evaluateCartPromotions } = await import('@/lib/promotionService');
+        await fetchPromotionsFromDb();
         const promoRes = evaluateCartPromotions(validatedItems.reduce((acc, it) => acc + it.quantity, 0), calculatedSubtotal, rawCode);
         if (promoRes.appliedDiscount > 0) {
           discountAmount = promoRes.appliedDiscount;

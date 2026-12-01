@@ -197,7 +197,7 @@ export const currentGovernorates: GovernorateInfo[] =
 globalForShipping.currentGovernorates = currentGovernorates;
 
 let lastShippingSyncTime = 0;
-const SHIPPING_CACHE_TTL_MS = 1000;
+const SHIPPING_CACHE_TTL_MS = 0;
 
 export const persistShippingData = async (): Promise<void> => {
   const payload: ShippingStorageData = {
